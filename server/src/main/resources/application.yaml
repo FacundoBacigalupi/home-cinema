@@ -1,0 +1,74 @@
+server:
+  port: 8090
+
+spring:
+  datasource:
+    url: jdbc:sqlite:${homecinema.database.path:./data/homecinema.db}
+    driver-class-name: org.sqlite.JDBC
+    hikari:
+      maximum-pool-size: 1
+      connection-timeout: 30000
+      connection-init-sql: "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=10000;"
+  jpa:
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  mvc:
+    throw-exception-if-no-handler-found: true
+  web:
+    resources:
+      add-mappings: true
+
+homecinema:
+  mode: portable
+  media:
+    moviesPath: ${HOMECINEMA_MOVIES_PATH:./media/movies}
+    seriesPath: ${HOMECINEMA_SERIES_PATH:./media/series}
+    incomingPath: ${HOMECINEMA_INCOMING_PATH:./media/incoming}
+    watchChanges: true
+    scanIntervalMinutes: 60
+  database:
+    type: sqlite
+    path: ${HOMECINEMA_DB_PATH:./data/homecinema.db}
+  metadata:
+    provider: ${HOMECINEMA_METADATA_PROVIDER:tmdb}
+    apiKey: ${TMDB_API_KEY:}
+    defaultLanguage: ${HOMECINEMA_METADATA_LANG:en-US}
+    fallbackLanguage: en-US
+    posterBaseUrl: https://image.tmdb.org/t/p
+    cacheDays: 7
+  streaming:
+    protocol: hls
+    cachePath: ${HOMECINEMA_HLS_CACHE:./cache/hls}
+    defaultProfile: auto
+    prepareOnDemand: true
+    segmentDuration: 4
+  ffmpeg:
+    # Path to ffmpeg executable. Can use:
+    # - 'ffmpeg' to search in system PATH
+    # - './bin/ffmpeg' or 'bin/ffmpeg' for relative paths
+    # - Absolute path: '/usr/bin/ffmpeg' or 'C:\Tools\ffmpeg.exe'
+    # On Windows, .exe extension is added automatically if needed
+    ffmpegPath: ${HOMECINEMA_FFMPEG:./tools/ffmpeg/bin/ffmpeg}
+    ffprobePath: ${HOMECINEMA_FFPROBE:./tools/ffmpeg/bin/ffprobe}
+  security:
+    lanOnly: true
+    requireLogin: true
+    jwtSecret: ${HOMECINEMA_JWT_SECRET:homecinema-default-secret-change-in-production-min-256-bits}
+    jwtExpirationMs: ${HOMECINEMA_JWT_EXPIRATION_MS:2592000000}
+  poster:
+    cachePath: ${HOMECINEMA_POSTER_CACHE:./metadata/posters}
+  logging:
+    path: ${HOMECINEMA_LOG_PATH:./logs}
+
+logging:
+  level:
+    com.homecinema: INFO
+    org.springframework.security: WARN
+  file:
+    name: ${homecinema.logging.path}/homecinema.log

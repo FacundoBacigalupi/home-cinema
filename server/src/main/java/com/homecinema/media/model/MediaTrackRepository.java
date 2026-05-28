@@ -1,0 +1,13 @@
+package com.homecinema.media.model;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+public interface MediaTrackRepository extends JpaRepository<MediaTrack, Long> {
+    List<MediaTrack> findByMediaFile(MediaFile mediaFile);
+    List<MediaTrack> findByMediaFileAndType(MediaFile mediaFile, MediaTrack.Type type);
+    void deleteByMediaFile(MediaFile mediaFile);
+}

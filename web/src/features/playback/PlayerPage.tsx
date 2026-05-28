@@ -1,0 +1,648 @@
+import React, { useEffect, useRef, useState, useCallback } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import Hls from 'hls.js'
+import { playbackApi, type TrackInfo, type AdjacentEpisodes } from '../../api/playbackApi'
+
+const PROGRESS_INTERVAL = 15000
+
+interface VttCue {
+  start: number
+  end: number
+  text: string
+}
+
+function parseVtt(vttText: string): VttCue[] {
+  const cues: VttCue[] = []
+  const blocks = vttText.replace(/\r\n/g, '\n').split(/\n\n+/)
+  for (const block of blocks) {
+    const lines = block.trim().split('\n')
+    const timingIdx = lines.findIndex(l => l.includes('-->'))
+    if (timingIdx < 0) continue
+    const [startStr, restStr] = lines[timingIdx].split(' --> ')
+    const endStr = restStr.trim().split(/\s/)[0]
+    const parseTime = (s: string): number => {
+      const parts = s.trim().replace(',', '.').split(':')
+      if (parts.length === 3) return +parts[0] * 3600 + +parts[1] * 60 + parseFloat(parts[2])
+      return +parts[0] * 60 + parseFloat(parts[1])
+    }
+    const text = lines.slice(timingIdx + 1).join('\n').trim().replace(/<[^>]+>/g, '')
+    if (text) cues.push({ start: parseTime(startStr), end: parseTime(endStr), text })
+  }
+  return cues
+}
+
+export default function PlayerPage() {
+  const { mediaFileId } = useParams<{ mediaFileId: string }>()
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const hlsRef = useRef<Hls | null>(null)
+  const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const hideControlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const [loading, setLoading] = useState(true)
+  const [transcoding, setTranscoding] = useState(false)
+  const [error, setError] = useState('')
+  const [tracks, setTracks] = useState<TrackInfo[]>([])
+  const [showControls, setShowControls] = useState(true)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const [volume, setVolume] = useState(1)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [showSubMenu, setShowSubMenu] = useState<'audio' | 'subtitle' | null>(null)
+  const [activeSubtitle, setActiveSubtitle] = useState<number | null>(null)
+  const [subtitleCues, setSubtitleCues] = useState<VttCue[]>([])
+  const [adjacent, setAdjacent] = useState<AdjacentEpisodes | null>(null)
+  const [autoNextCountdown, setAutoNextCountdown] = useState<number | null>(null)
+  const autoNextTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const resetHideTimer = useCallback(() => {
+    setShowControls(true)
+    if (hideControlsTimer.current) clearTimeout(hideControlsTimer.current)
+    hideControlsTimer.current = setTimeout(() => setShowControls(false), 3000)
+  }, [])
+
+  const saveProgress = useCallback(() => {
+    if (!mediaFileId || !videoRef.current) return
+    const pos = Math.floor(videoRef.current.currentTime)
+    const dur = Math.floor(videoRef.current.duration) || 0
+    if (pos > 0) playbackApi.saveProgress(parseInt(mediaFileId), pos, dur).catch(() => {})
+  }, [mediaFileId])
+
+  // Load HLS with polling
+  useEffect(() => {
+    if (!mediaFileId) return
+    const id = parseInt(mediaFileId)
+    let pollTimer: ReturnType<typeof setTimeout> | null = null
+    let cancelled = false
+
+    setLoading(true)
+    setTranscoding(false)
+    setError('')
+    setCurrentTime(0)
+    setDuration(0)
+    setTracks([])
+    setActiveSubtitle(null)
+    setSubtitleCues([])
+    setAutoNextCountdown(null)
+    if (autoNextTimer.current) clearTimeout(autoNextTimer.current)
+
+    hlsRef.current?.destroy()
+    hlsRef.current = null
+
+    const loadHls = (url: string) => {
+      const video = videoRef.current
+      if (!video || cancelled) return
+      if (Hls.isSupported()) {
+        const hls = new Hls({
+          enableWorker: true,
+          lowLatencyMode: false,
+          maxBufferLength: 60,
+          maxMaxBufferLength: 600,
+          nudgeOffset: 1,
+          nudgeMaxRetry: 10,
+          maxBufferHole: 2,
+        })
+        hlsRef.current = hls
+        hls.loadSource(url)
+        hls.attachMedia(video)
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          setLoading(false)
+          setTranscoding(false)
+          playbackApi.getProgress(id).then(res => {
+            const { positionSec, completed } = res.data
+            if (!completed && positionSec > 10) {
+              video.currentTime = positionSec
+            }
+            video.play().catch(() => {})
+          }).catch(() => {
+            video.play().catch(() => {})
+          })
+        })
+        hls.on(Hls.Events.ERROR, (_, data) => {
+          if (!data.fatal) {
+            if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError()
+            return
+          }
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+            hls.startLoad()
+          } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+            hls.recoverMediaError()
+          } else {
+            setError(t('player.error'))
+          }
+        })
+      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = url
+        video.addEventListener('loadedmetadata', () => { setLoading(false); video.play() })
+      } else {
+        setError(t('player.error'))
+      }
+    }
+
+    const pollUntilReady = async () => {
+      try {
+        const statusRes = await playbackApi.getStatus(id)
+        if (cancelled) return
+        if (statusRes.data.hlsReady) {
+          setTranscoding(false)
+          const [manifestRes, tracksRes] = await Promise.all([
+            playbackApi.getManifest(id),
+            playbackApi.getTracks(id),
+          ])
+          setTracks(tracksRes.data)
+          loadHls(manifestRes.data.url)
+        } else {
+          setTranscoding(statusRes.data.transcoding)
+          pollTimer = setTimeout(pollUntilReady, 1000)
+        }
+      } catch {
+        if (!cancelled) setError(t('player.error'))
+      }
+    }
+
+    pollUntilReady()
+    progressTimerRef.current = setInterval(saveProgress, PROGRESS_INTERVAL)
+
+    return () => {
+      cancelled = true
+      if (pollTimer) clearTimeout(pollTimer)
+      hlsRef.current?.destroy()
+      hlsRef.current = null
+      if (progressTimerRef.current) clearInterval(progressTimerRef.current)
+      if (autoNextTimer.current) {
+        clearInterval(autoNextTimer.current)
+        autoNextTimer.current = null
+      }
+      saveProgress()
+    }
+  }, [mediaFileId])
+
+  // Fetch adjacent episodes
+  useEffect(() => {
+    if (!mediaFileId) return
+    playbackApi.getAdjacent(parseInt(mediaFileId))
+      .then(res => setAdjacent(res.data))
+      .catch(() => {})
+  }, [mediaFileId])
+
+  // Video event listeners
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const onPlay = () => setIsPlaying(true)
+    const onPause = () => setIsPlaying(false)
+    const onTimeUpdate = () => setCurrentTime(video.currentTime)
+    const onDuration = () => setDuration(video.duration)
+    const onVolumeChange = () => setVolume(video.volume)
+    const onEnded = () => {
+      if (adjacent?.next) {
+        let count = 5
+        setAutoNextCountdown(count)
+        autoNextTimer.current = setInterval(() => {
+          count--
+          if (count <= 0) {
+            clearInterval(autoNextTimer.current!)
+            autoNextTimer.current = null
+            setAutoNextCountdown(null)
+            navigate(`/watch/${adjacent.next}`, { state: { titleId: adjacent.titleId } })
+          } else {
+            setAutoNextCountdown(count)
+          }
+        }, 1000)
+      }
+    }
+    video.addEventListener('play', onPlay)
+    video.addEventListener('pause', onPause)
+    video.addEventListener('timeupdate', onTimeUpdate)
+    video.addEventListener('durationchange', onDuration)
+    video.addEventListener('volumechange', onVolumeChange)
+    video.addEventListener('ended', onEnded)
+    return () => {
+      video.removeEventListener('play', onPlay)
+      video.removeEventListener('pause', onPause)
+      video.removeEventListener('timeupdate', onTimeUpdate)
+      video.removeEventListener('durationchange', onDuration)
+      video.removeEventListener('volumechange', onVolumeChange)
+      video.removeEventListener('ended', onEnded)
+      if (autoNextTimer.current) {
+        clearInterval(autoNextTimer.current)
+        autoNextTimer.current = null
+      }
+    }
+  }, [adjacent, navigate])
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      const video = videoRef.current
+      if (!video) return
+      if ((e.target as HTMLElement).tagName === 'INPUT') return
+      switch (e.key) {
+        case ' ':
+        case 'MediaPlayPause':
+          e.preventDefault()
+          isPlaying ? video.pause() : video.play()
+          resetHideTimer()
+          break
+        case 'ArrowRight':
+          e.preventDefault()
+          video.currentTime = Math.min(video.currentTime + 10, video.duration)
+          resetHideTimer()
+          break
+        case 'ArrowLeft':
+          e.preventDefault()
+          video.currentTime = Math.max(video.currentTime - 10, 0)
+          resetHideTimer()
+          break
+        case 'ArrowUp':
+          e.preventDefault()
+          video.volume = Math.min(video.volume + 0.1, 1)
+          resetHideTimer()
+          break
+        case 'ArrowDown':
+          e.preventDefault()
+          video.volume = Math.max(video.volume - 0.1, 0)
+          resetHideTimer()
+          break
+        case 'f':
+        case 'F':
+          toggleFullscreen()
+          break
+        case 'Escape':
+          if (!document.fullscreenElement) navigate(-1)
+          break
+      }
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  }, [isPlaying, navigate, resetHideTimer])
+
+  // Fullscreen change listener
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', onFsChange)
+    return () => document.removeEventListener('fullscreenchange', onFsChange)
+  }, [])
+
+  const togglePlay = useCallback(() => {
+    const video = videoRef.current
+    if (!video || loading) return
+    isPlaying ? video.pause() : video.play()
+    resetHideTimer()
+  }, [isPlaying, loading, resetHideTimer])
+
+  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const video = videoRef.current
+    if (!video) return
+    video.currentTime = parseFloat(e.target.value)
+  }
+
+  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const video = videoRef.current
+    if (!video) return
+    video.volume = parseFloat(e.target.value)
+  }
+
+  const seek = (delta: number) => {
+    const video = videoRef.current
+    if (!video) return
+    video.currentTime = Math.max(0, Math.min(video.currentTime + delta, video.duration))
+    resetHideTimer()
+  }
+
+  const toggleFullscreen = async () => {
+    if (!containerRef.current) return
+    if (!document.fullscreenElement) {
+      await containerRef.current.requestFullscreen()
+    } else {
+      await document.exitFullscreen()
+    }
+  }
+
+  const setSubtitleTrack = useCallback(async (trackId: number | null) => {
+    if (!mediaFileId) return
+    setSubtitleCues([])
+    setActiveSubtitle(null)
+    setShowSubMenu(null)
+    if (trackId === null) return
+    try {
+      const res = await playbackApi.getSubtitleVtt(parseInt(mediaFileId), trackId)
+      const cues = parseVtt(res.data)
+      setSubtitleCues(cues)
+      setActiveSubtitle(trackId)
+    } catch {
+      // subtitle fetch failed silently
+    }
+  }, [mediaFileId])
+
+  const formatTime = (s: number) => {
+    if (!isFinite(s) || s < 0) return '0:00'
+    const h = Math.floor(s / 3600)
+    const m = Math.floor((s % 3600) / 60)
+    const sec = Math.floor(s % 60)
+    if (h > 0) return `${h}:${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`
+    return `${m}:${sec.toString().padStart(2, '0')}`
+  }
+
+  const VolumeIcon = () => {
+    if (volume === 0) return (
+      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+        <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+      </svg>
+    )
+    if (volume < 0.5) return (
+      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+        <path d="M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z"/>
+      </svg>
+    )
+    return (
+      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+      </svg>
+    )
+  }
+
+  const subtitleTracks = tracks.filter(t => t.type === 'SUBTITLE')
+  const audioTracks = tracks.filter(t => t.type === 'AUDIO' && !t.isCommentary)
+  const activeCue = subtitleCues.find(c => currentTime >= c.start && currentTime <= c.end) ?? null
+
+  const goBack = () => {
+    saveProgress()
+    navigate('/library')
+  }
+
+  const navToEpisode = (epId: number) => {
+    navigate(`/watch/${epId}`)
+  }
+
+  const handleOverlayClick = (e: React.MouseEvent) => {
+    if (e.target === e.currentTarget) togglePlay()
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative w-full h-screen bg-black overflow-hidden select-none"
+      onMouseMove={resetHideTimer}
+    >
+      <video
+        ref={videoRef}
+        className="w-full h-full object-contain"
+        playsInline
+      />
+
+      {/* Loading spinner */}
+      {loading && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center z-20 gap-4 pointer-events-none">
+          <div className="w-12 h-12 border-4 border-white border-t-transparent rounded-full animate-spin" />
+          {transcoding && (
+            <p className="text-white text-sm opacity-75">{t('player.transcoding')}</p>
+          )}
+        </div>
+      )}
+
+      {/* Error */}
+      {error && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center z-20 text-white">
+          <p className="text-lg mb-4">{error}</p>
+          <button onClick={() => navigate(-1)} className="bg-white text-black px-4 py-2 rounded-lg font-semibold">
+            {t('action.back')}
+          </button>
+        </div>
+      )}
+
+      {/* Auto-next countdown */}
+      {autoNextCountdown !== null && adjacent?.next && (
+        <div className="absolute bottom-28 right-6 z-30 bg-black/80 rounded-xl px-5 py-4 flex flex-col items-end gap-2">
+          <p className="text-white text-sm">
+            {adjacent.nextTitle
+              ? `S${adjacent.nextSeason}E${adjacent.nextEpisode} — ${adjacent.nextTitle}`
+              : `S${adjacent.nextSeason}E${adjacent.nextEpisode}`}
+          </p>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => { clearInterval(autoNextTimer.current!); setAutoNextCountdown(null) }}
+              className="text-cinema-muted text-xs hover:text-white transition"
+            >
+              {t('action.cancel')}
+            </button>
+            <button
+              onClick={() => { clearInterval(autoNextTimer.current!); autoNextTimer.current = null; setAutoNextCountdown(null); navToEpisode(adjacent.next!) }}
+              className="bg-cinema-accent text-white text-sm font-semibold px-4 py-1.5 rounded-lg hover:bg-cinema-accent-hover transition"
+            >
+              {t('action.continue')} ({autoNextCountdown}s)
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Custom subtitle overlay */}
+      {activeCue && (
+        <div className="absolute bottom-24 left-0 right-0 flex justify-center pointer-events-none z-20 px-4">
+          <div className="bg-black/80 text-white text-lg px-5 py-2 rounded-lg text-center max-w-[80%] leading-snug">
+            {activeCue.text.split('\n').map((line, i, arr) => (
+              <React.Fragment key={i}>{line}{i < arr.length - 1 && <br />}</React.Fragment>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Controls overlay — click on empty area to toggle play */}
+      <div
+        className={`absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/40 transition-opacity duration-300 z-10 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+        onClick={handleOverlayClick}
+      >
+        {/* Back button */}
+        <button
+          onClick={(e) => { e.stopPropagation(); goBack() }}
+          className="absolute top-4 left-4 bg-black/50 text-white p-2 rounded-full hover:bg-black/70 transition"
+        >
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+
+        {/* Center play/pause indicator (big) */}
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div className="opacity-0 group-hover:opacity-100" />
+        </div>
+
+        {/* Bottom controls */}
+        <div className="absolute bottom-0 left-0 right-0 px-4 pb-4" onClick={e => e.stopPropagation()}>
+          {/* Seek bar */}
+          <input
+            type="range"
+            min={0}
+            max={duration || 1}
+            value={currentTime}
+            onChange={handleSeek}
+            disabled={loading || !duration}
+            className="w-full h-1 mb-3 accent-cinema-accent cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          />
+
+          <div className="flex items-center justify-between gap-2">
+            {/* Left side controls */}
+            <div className="flex items-center gap-2">
+              {/* Prev episode */}
+              {adjacent?.prev && (
+                <button
+                  onClick={() => navToEpisode(adjacent.prev!)}
+                  title="Episodio anterior"
+                  className="text-white hover:text-cinema-accent transition p-1"
+                >
+                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
+                  </svg>
+                </button>
+              )}
+
+              {/* Seek back 10s */}
+              <button onClick={() => seek(-10)} className="text-white hover:text-cinema-accent transition p-1">
+                <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/>
+                  <text x="9" y="15.5" fontSize="5" fill="currentColor" textAnchor="middle" fontFamily="sans-serif">10</text>
+                </svg>
+              </button>
+
+              {/* Play/Pause */}
+              <button onClick={togglePlay} className="text-white hover:text-cinema-accent transition">
+                {isPlaying ? (
+                  <svg className="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                ) : (
+                  <svg className="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                )}
+              </button>
+
+              {/* Seek forward 10s */}
+              <button onClick={() => seek(10)} className="text-white hover:text-cinema-accent transition p-1">
+                <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M12 5V1l5 5-5 5V7c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6h2c0 4.42-3.58 8-8 8s-8-3.58-8-8 3.58-8 8-8z"/>
+                  <text x="15" y="15.5" fontSize="5" fill="currentColor" textAnchor="middle" fontFamily="sans-serif">10</text>
+                </svg>
+              </button>
+
+              {/* Next episode */}
+              {adjacent?.next && (
+                <button
+                  onClick={() => navToEpisode(adjacent.next!)}
+                  title="Siguiente episodio"
+                  className="text-white hover:text-cinema-accent transition p-1"
+                >
+                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M6 18l8.5-6L6 6v12zm2-8.14L11.03 12 8 14.14V9.86zM16 6h2v12h-2z"/>
+                  </svg>
+                </button>
+              )}
+
+              {/* Time */}
+              <span className="text-white text-sm font-mono whitespace-nowrap ml-1">
+                {formatTime(currentTime)} / {formatTime(duration)}
+              </span>
+            </div>
+
+            {/* Right side controls */}
+            <div className="flex items-center gap-2">
+              {/* Volume */}
+              <div className="flex items-center gap-1.5 group/vol">
+                <button
+                  onClick={() => {
+                    const video = videoRef.current
+                    if (video) video.volume = video.volume > 0 ? 0 : 1
+                  }}
+                  className="text-white hover:text-cinema-accent transition"
+                >
+                  <VolumeIcon />
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={volume}
+                  onChange={handleVolumeChange}
+                  className="w-0 group-hover/vol:w-20 overflow-hidden transition-all duration-200 accent-cinema-accent cursor-pointer h-1"
+                />
+              </div>
+
+              {/* Audio tracks */}
+              {audioTracks.length > 1 && (
+                <div className="relative">
+                  <button
+                    onClick={() => setShowSubMenu(showSubMenu === 'audio' ? null : 'audio')}
+                    className="text-white text-xs bg-black/50 px-3 py-1 rounded hover:bg-black/70 transition"
+                  >
+                    {t('player.audioTracks')}
+                  </button>
+                  {showSubMenu === 'audio' && (
+                    <div className="absolute bottom-9 right-0 bg-cinema-surface rounded-lg shadow-xl p-2 min-w-44 z-20">
+                      {audioTracks.map((tr, i) => (
+                        <button
+                          key={tr.id}
+                          onClick={() => {
+                            if (hlsRef.current) hlsRef.current.audioTrack = i
+                            setShowSubMenu(null)
+                          }}
+                          className="block w-full text-left text-white text-xs px-3 py-2 hover:bg-cinema-hover rounded"
+                        >
+                          {tr.displayName || tr.languageCode || 'Audio'}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Subtitles */}
+              {subtitleTracks.length > 0 && (
+                <div className="relative">
+                  <button
+                    onClick={() => setShowSubMenu(showSubMenu === 'subtitle' ? null : 'subtitle')}
+                    className={`text-xs px-3 py-1 rounded transition ${activeSubtitle ? 'bg-cinema-accent text-white' : 'text-white bg-black/50 hover:bg-black/70'}`}
+                  >
+                    {t('player.subtitles')}
+                  </button>
+                  {showSubMenu === 'subtitle' && (
+                    <div className="absolute bottom-9 right-0 bg-cinema-surface rounded-lg shadow-xl p-2 min-w-44 z-20">
+                      <button
+                        onClick={() => setSubtitleTrack(null)}
+                        className={`block w-full text-left text-xs px-3 py-2 hover:bg-cinema-hover rounded ${activeSubtitle === null ? 'text-cinema-accent font-semibold' : 'text-cinema-muted'}`}
+                      >
+                        {t('player.noSubtitles')}
+                      </button>
+                      {subtitleTracks.map(tr => (
+                        <button
+                          key={tr.id}
+                          onClick={() => setSubtitleTrack(tr.id)}
+                          className={`block w-full text-left text-xs px-3 py-2 hover:bg-cinema-hover rounded ${activeSubtitle === tr.id ? 'text-cinema-accent font-semibold' : 'text-white'}`}
+                        >
+                          {tr.displayName || tr.languageCode || 'Subtitle'}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Fullscreen */}
+              <button onClick={toggleFullscreen} className="text-white hover:text-cinema-accent transition">
+                {isFullscreen ? (
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M15 9h4.5M15 9V4.5M15 9l5.25-5.25M9 15H4.5M9 15v4.5M9 15l-5.25 5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" />
+                  </svg>
+                ) : (
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+                  </svg>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
