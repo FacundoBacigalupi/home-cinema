@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="796" height="294" viewBox="0 0 796 294" font-family="Segoe UI,Helvetica,Arial,sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker></defs>
+<rect width="796" height="294" rx="12" fill="#0f172a"/>
+<text x="398.0" y="34" text-anchor="middle" font-size="17" font-weight="600" fill="#f1f5f9">HomeCinema - architecture</text>
+<line x1="228.0" y1="99.0" x2="298.0" y2="99.0" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="498.0" y1="99.0" x2="568.0" y2="99.0" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="398.0" y1="136" x2="398.0" y2="192" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="298.0" y1="229.0" x2="228.0" y2="229.0" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="398.0" y1="136" x2="668.0" y2="192" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="28.0" y="62" width="200" height="74" rx="10" fill="#1e293b" stroke="#2563eb" stroke-width="2"/>
+<text x="128.0" y="96.0" text-anchor="middle" font-size="14" font-weight="600" fill="#f8fafc">React + hls.js</text>
+<text x="128.0" y="113.0" text-anchor="middle" font-size="11" fill="#94a3b8">browser / Android TV</text>
+<rect x="298.0" y="62" width="200" height="74" rx="10" fill="#1e293b" stroke="#7c3aed" stroke-width="2"/>
+<text x="398.0" y="96.0" text-anchor="middle" font-size="14" font-weight="600" fill="#f8fafc">Spring Boot :8090</text>
+<text x="398.0" y="113.0" text-anchor="middle" font-size="11" fill="#94a3b8">REST + static files</text>
+<rect x="568.0" y="62" width="200" height="74" rx="10" fill="#1e293b" stroke="#d97706" stroke-width="2"/>
+<text x="668.0" y="96.0" text-anchor="middle" font-size="14" font-weight="600" fill="#f8fafc">SQLite</text>
+<text x="668.0" y="113.0" text-anchor="middle" font-size="11" fill="#94a3b8">catalog, progress</text>
+<rect x="28.0" y="192" width="200" height="74" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+<text x="128.0" y="226.0" text-anchor="middle" font-size="14" font-weight="600" fill="#f8fafc">Media folders</text>
+<text x="128.0" y="243.0" text-anchor="middle" font-size="11" fill="#94a3b8">movies, series</text>
+<rect x="298.0" y="192" width="200" height="74" rx="10" fill="#1e293b" stroke="#059669" stroke-width="2"/>
+<text x="398.0" y="226.0" text-anchor="middle" font-size="14" font-weight="600" fill="#f8fafc">FFmpeg / ffprobe</text>
+<text x="398.0" y="243.0" text-anchor="middle" font-size="11" fill="#94a3b8">probe, HLS, subtitles</text>
+<rect x="568.0" y="192" width="200" height="74" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+<text x="668.0" y="226.0" text-anchor="middle" font-size="14" font-weight="600" fill="#f8fafc">TMDb API</text>
+<text x="668.0" y="243.0" text-anchor="middle" font-size="11" fill="#94a3b8">metadata, posters</text>
+<rect x="243.0" y="220.0" width="40" height="17" rx="4" fill="#0f172a"/>
+<text x="263.0" y="232.5" text-anchor="middle" font-size="11" fill="#cbd5e1">reads</text>
+</svg>
