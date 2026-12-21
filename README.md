@@ -108,3 +108,7 @@ See [Docs/API.md](Docs/API.md).
 ## Potential improvements
 
 Tracked in [TODO.md](TODO.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Facundo Bacigalupi. Third-party assets, models and libraries keep their own licenses.
