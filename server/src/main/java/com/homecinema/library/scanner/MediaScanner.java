@@ -14,6 +14,7 @@ import com.homecinema.media.model.MediaFile;
 import com.homecinema.media.model.MediaFileRepository;
 import com.homecinema.media.model.MediaTrack;
 import com.homecinema.media.model.MediaTrackRepository;
+import com.homecinema.playback.model.WatchProgressRepository;
 import com.homecinema.media.stream.StreamService;
 import com.homecinema.media.tracks.TrackDetector;
 import jakarta.annotation.PostConstruct;
@@ -39,6 +40,7 @@ public class MediaScanner {
     private final AppProperties props;
     private final MediaFileRepository mediaFileRepo;
     private final MediaTrackRepository mediaTrackRepo;
+    private final WatchProgressRepository progressRepo;
     private final TitleRepository titleRepo;
     private final FfprobeService ffprobeService;
     private final TrackDetector trackDetector;
@@ -52,7 +54,9 @@ public class MediaScanner {
                         MediaTrackRepository mediaTrackRepo, TitleRepository titleRepo,
                         FfprobeService ffprobeService,
                         TrackDetector trackDetector, JobRepository jobRepo, ScanErrorRepository scanErrorRepo,
-                        FileMatcherService fileMatcherService, StreamService streams) {
+                        FileMatcherService fileMatcherService, StreamService streams,
+                        WatchProgressRepository progressRepo) {
+        this.progressRepo = progressRepo;
         this.streams = streams;
         this.props = props;
         this.mediaFileRepo = mediaFileRepo;
@@ -261,6 +265,7 @@ public class MediaScanner {
                     if (mf.getTitle() != null) {
                         affectedTitleIds.add(mf.getTitle().getId());
                     }
+                    progressRepo.deleteByMediaFile(mf);
                     mediaTrackRepo.deleteByMediaFile(mf);
                     mediaFileRepo.delete(mf);
                     streams.forget(fileId);

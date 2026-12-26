@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public interface WatchProgressRepository extends JpaRepository<WatchProgress, Long> {
@@ -19,4 +20,7 @@ public interface WatchProgressRepository extends JpaRepository<WatchProgress, Lo
     List<WatchProgress> findContinueWatching(@Param("user") User user, Pageable pageable);
 
     void deleteByUser(com.homecinema.users.User user);
+
+    @Transactional
+    void deleteByMediaFile(MediaFile mediaFile);
 }
