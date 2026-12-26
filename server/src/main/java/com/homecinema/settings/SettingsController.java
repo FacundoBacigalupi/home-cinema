@@ -3,37 +3,57 @@ package com.homecinema.settings;
 import com.homecinema.common.ApiResponse;
 import com.homecinema.config.AppProperties;
 import com.homecinema.users.User;
+import com.homecinema.users.CurrentProfile;
 import com.homecinema.users.UserRepository;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/v1/settings")
 public class SettingsController {
 
+    /** The only keys the API may write. */
+    private static final Set<String> EDITABLE = Set.of(
+            "metadata.tmdbApiKey", "metadata.region", "ui.defaultLanguage", "subtitles.opensubtitlesApiKey",
+            "subtitles.opensubtitlesUsername", "subtitles.opensubtitlesPassword");
+
+    /** Written through the API but never sent back. */
+    private static final String PASSWORD = "subtitles.opensubtitlesPassword";
+
     private final SettingsService settingsService;
+    private final CurrentProfile profiles;
     private final UserRepository userRepo;
     private final AppProperties props;
 
-    public SettingsController(SettingsService settingsService, UserRepository userRepo, AppProperties props) {
+    public SettingsController(SettingsService settingsService, UserRepository userRepo, AppProperties props,
+                              CurrentProfile profiles) {
         this.settingsService = settingsService;
         this.userRepo = userRepo;
         this.props = props;
+        this.profiles = profiles;
     }
 
     @GetMapping
     public ResponseEntity<?> getSettings() {
         Map<String, String> settings = settingsService.getAllGlobal();
+        settings.remove(PASSWORD);
         return ResponseEntity.ok(settings);
     }
 
     @PatchMapping
     public ResponseEntity<?> updateSettings(@RequestBody Map<String, String> updates) {
-        updates.forEach((k, v) -> settingsService.set(k, v, "global"));
+        List<String> unknown = updates.keySet().stream().filter(k -> !EDITABLE.contains(k)).sorted().toList();
+        if (!unknown.isEmpty()) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("Unknown settings: " + String.join(", ", unknown)));
+        }
+        if (updates.values().stream().anyMatch(v -> v == null || v.length() > 512)) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("Invalid value"));
+        }
+        updates.forEach((k, v) -> settingsService.set(k, v.trim(), "global"));
         return ResponseEntity.ok(ApiResponse.ok("Settings updated"));
     }
 
@@ -56,8 +76,7 @@ public class SettingsController {
 
     @PatchMapping("/user-preferences")
     public ResponseEntity<?> updateUserPreferences(@RequestBody Map<String, String> prefs) {
-        String username = SecurityContextHolder.getContext().getAuthentication().getName();
-        User user = userRepo.findByUsername(username).orElseThrow();
+        User user = profiles.get();
         if (prefs.containsKey("preferredUiLanguage")) {
             user.setPreferredUiLanguage(prefs.get("preferredUiLanguage"));
         }

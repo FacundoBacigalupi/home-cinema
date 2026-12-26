@@ -2,20 +2,18 @@ package com.homecinema.admin;
 
 import com.homecinema.catalog.model.TitleRepository;
 import com.homecinema.catalog.provider.MetadataProvider;
-import com.homecinema.config.AppProperties;
 import com.homecinema.jobs.model.Job;
 import com.homecinema.jobs.model.JobRepository;
 import com.homecinema.library.matcher.FileMatcherService;
 import com.homecinema.library.scanner.MediaScanner;
 import com.homecinema.media.model.MediaFile;
 import com.homecinema.media.model.MediaFileRepository;
-import com.homecinema.playback.PlaybackService;
+import com.homecinema.media.stream.StreamService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.web.bind.annotation.*;
 
-import java.io.File;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -30,13 +28,13 @@ public class AdminController {
     private final TitleRepository titleRepo;
     private final MetadataProvider metadataProvider;
     private final FileMatcherService fileMatcherService;
-    private final AppProperties props;
+    private final StreamService streams;
     private final AtomicBoolean matching = new AtomicBoolean(false);
 
     public AdminController(MediaScanner scanner, JobRepository jobRepo,
                            ScanErrorRepository scanErrorRepo, MediaFileRepository mediaFileRepo,
                            TitleRepository titleRepo, MetadataProvider metadataProvider,
-                           FileMatcherService fileMatcherService, AppProperties props) {
+                           FileMatcherService fileMatcherService, StreamService streams) {
         this.scanner = scanner;
         this.jobRepo = jobRepo;
         this.scanErrorRepo = scanErrorRepo;
@@ -44,7 +42,7 @@ public class AdminController {
         this.titleRepo = titleRepo;
         this.metadataProvider = metadataProvider;
         this.fileMatcherService = fileMatcherService;
-        this.props = props;
+        this.streams = streams;
     }
 
     @PostMapping("/scan")
@@ -81,22 +79,7 @@ public class AdminController {
 
     @PostMapping("/cache/hls/clear")
     public ResponseEntity<?> clearHlsCache() {
-        File cacheRoot = new File(props.getStreaming().getCachePath());
-        File[] dirs = cacheRoot.listFiles(File::isDirectory);
-        int cleared = 0;
-        if (dirs != null) {
-            for (File dir : dirs) {
-                PlaybackService.deleteDirRecursive(dir.toPath());
-                cleared++;
-            }
-        }
-        List<MediaFile> all = mediaFileRepo.findAll();
-        for (MediaFile mf : all) {
-            if (mf.isHlsReady()) {
-                mf.setHlsReady(false);
-                mediaFileRepo.save(mf);
-            }
-        }
+        int cleared = streams.clearCache();
         return ResponseEntity.ok(Map.of("cleared", cleared));
     }
 

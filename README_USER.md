@@ -15,6 +15,18 @@ HomeCinema is a personal media server that runs on your home network. It lets yo
 
 While HomeCinema is running, open a browser on any phone, tablet, TV, or computer on your Wi-Fi and go to the URL shown in the HomeCinema window — something like `http://192.168.1.50:8090`.
 
+## Android TV app
+
+On the TV, install the **Downloader** app and open `http://<computer address>:8090/tv.apk`. The file is offered only if `data\tv.apk` exists in the HomeCinema folder (see the README to build it).
+
+The first time, type the server address. To change it later, **hold Back** for a second (or press Menu). Addresses that have worked are offered as buttons.
+
+## Watching away from home (optional)
+
+The TV and the computer only need to be on the same network. To reach the computer from somewhere else, install [Tailscale](https://tailscale.com) on the computer and on the device, with the same account, and use the computer's Tailscale address (it starts with `100.`). In the TV app, type it as the address outside the home; it is used only when the home address does not answer.
+
+Expect lower quality this way: it depends on the computer's upload speed, and a modest TV may stutter at 1080p or 720p, so try 480p. Do not open port 8090 to the internet: HomeCinema has no passwords.
+
 ## File naming
 
 HomeCinema reads filenames to identify your media:
@@ -35,6 +47,12 @@ Embedded subtitles and audio tracks are detected automatically.
 - Click any poster to open the title page.
 - Press **Play** to start streaming.
 - The player automatically **resumes from where you left off** — just press Play again.
+- The quality button offers **Auto, 1080p, 720p and 480p**. Pick a lower one if the video stutters on your Wi-Fi.
+- The subtitles menu can also **search subtitles online** (needs an OpenSubtitles API key in Settings).
+
+## Profiles
+
+The person icon in the top bar lets each viewer keep their own progress and requests. Profiles have no password.
 
 ### Player controls
 
@@ -45,28 +63,34 @@ Embedded subtitles and audio tracks are detected automatically.
 | Seek back 10 s | `←` | Drag progress bar |
 | Volume up/down | `↑` / `↓` | — |
 | Fullscreen | `F` | ⛶ button |
+| Use the buttons with a remote | `Enter` (OK), then arrows; `Escape` to leave | — |
 | Back | `Escape` | ← button |
+
+## Where to watch
+
+Every title shows which streaming services offer it in your country (Uruguay unless you change it in Settings), and whether it is on your server. The data comes from JustWatch through TMDb, so it needs the TMDb API key. The link opens TMDb's page with the links to each service.
 
 ## Requesting titles
 
-If a movie or show isn't in your library, search for it in the catalog and click **Request**. Requests are visible to the admin in the Requests section.
+If a movie or show isn't in your library, search for it in the catalog and click **Request**. Requests are listed in the Requests section and in the Admin panel.
 
 ## Settings
 
 - **Interface language** — switch between English and Español.
+- **Servers** — addresses of the HomeCinema servers used from this device. Add one once, then switch with **Use**.
 - **TMDb API Key** — enables movie/show artwork and the global catalog. Get a free key at [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api).
+- **Online subtitles** — a free API key from [opensubtitles.com](https://www.opensubtitles.com); an account is optional and allows more downloads.
 - **Server info** — shows the LAN URL(s) to share with family members.
 
 ## Admin panel
 
-Accessible from the nav bar (admin account only):
+Accessible from the nav bar. There are no accounts, so anyone on your network can open it.
 
 - **Scan library** — rescans your media folders immediately.
 - **Identify files** — matches unidentified files to TMDb metadata (requires TMDb API key).
-- **Clear HLS cache** — forces all videos to be re-encoded on next play. Use this if a video plays incorrectly or shows a wrong duration.
-- **Jobs** — shows background tasks (scans, HLS encoding).
+- **Clear HLS cache** — deletes the converted videos; they are converted again on next play.
+- **Jobs** — shows background tasks.
 - **Errors** — files that couldn't be processed, with details.
-- **Users** — add or remove user accounts.
 
 ## Stopping the server
 
@@ -78,9 +102,10 @@ Close the `HomeCinema.bat` window (or press `Ctrl+C` in it).
 |---------|----------|
 | Browser doesn't open automatically | Go to `http://localhost:8090` manually |
 | Files not showing up | Check file naming format; click **Scan Library** in Admin |
-| Video won't play | FFmpeg is bundled — check Admin → Errors for details |
-| First play is slow | First play of a file triggers full HLS encoding — wait a few minutes, a spinner is shown |
-| Video has wrong duration or cuts short | Click **Clear HLS Cache** in Admin, then play again |
+| Video won't play | Check Admin → Errors for details |
+| "The file looks incomplete or damaged" | The video stops before its end, usually because it was not fully copied or downloaded. Copy it again |
+| Video stutters or keeps buffering | Choose 720p or 480p with the quality button |
+| "The server is converting other videos" | Wait a moment, or raise `maxTranscodes` in `config\application.yaml` if the computer is fast enough |
 | Port already in use | Edit `config\application.yaml` and change `server.port` |
 
 All data (database, HLS cache, poster cache) is stored inside the HomeCinema folder. To uninstall, just delete the folder.

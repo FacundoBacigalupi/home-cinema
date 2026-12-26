@@ -48,6 +48,9 @@ homecinema:
     defaultProfile: auto
     prepareOnDemand: true
     segmentDuration: 4
+    # Videos converted at the same time, and size limit of the converted video cache (0 = no limit).
+    maxTranscodes: ${HOMECINEMA_MAX_TRANSCODES:2}
+    maxCacheGb: ${HOMECINEMA_MAX_CACHE_GB:20}
   ffmpeg:
     # Path to ffmpeg executable. Can use:
     # - 'ffmpeg' to search in system PATH
@@ -56,11 +59,6 @@ homecinema:
     # On Windows, .exe extension is added automatically if needed
     ffmpegPath: ${HOMECINEMA_FFMPEG:./tools/ffmpeg/bin/ffmpeg}
     ffprobePath: ${HOMECINEMA_FFPROBE:./tools/ffmpeg/bin/ffprobe}
-  security:
-    lanOnly: true
-    requireLogin: true
-    jwtSecret: ${HOMECINEMA_JWT_SECRET:homecinema-default-secret-change-in-production-min-256-bits}
-    jwtExpirationMs: ${HOMECINEMA_JWT_EXPIRATION_MS:2592000000}
   poster:
     cachePath: ${HOMECINEMA_POSTER_CACHE:./metadata/posters}
   logging:
@@ -69,6 +67,5 @@ homecinema:
 logging:
   level:
     com.homecinema: INFO
-    org.springframework.security: WARN
   file:
     name: ${homecinema.logging.path}/homecinema.log

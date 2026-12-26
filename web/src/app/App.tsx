@@ -10,6 +10,7 @@ import PlayerPage from '../features/playback/PlayerPage'
 import RequestsPage from '../features/requests/RequestsPage'
 import SettingsPage from '../features/settings/SettingsPage'
 import AdminDashboard from '../features/admin/AdminDashboard'
+import ProfilesPage from '../features/profiles/ProfilesPage'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -31,6 +32,7 @@ function AppRoutes() {
             <Route path="/requests" element={<RequestsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/profiles" element={<ProfilesPage />} />
           </Routes>
         </Layout>
       } />

@@ -109,6 +109,7 @@ export default function SearchPage() {
             key={r.id ?? `${r.externalId}_${i}`}
             title={r}
             onPreview={setPreviewTitle}
+            className="!w-full"
           />
         ))}
       </div>

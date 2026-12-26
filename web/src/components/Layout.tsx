@@ -2,6 +2,7 @@ import React from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
+import { useSpatialNavigation } from '../tv/useSpatialNavigation'
 
 const NAV_ITEMS = [
   { to: '/', label: 'nav.home', icon: HomeIcon },
@@ -13,6 +14,7 @@ const NAV_ITEMS = [
 export default function Layout({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
   const location = useLocation()
+  useSpatialNavigation()
 
   return (
     <div className="min-h-screen bg-cinema-bg">
@@ -56,8 +58,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
 
-          {/* Settings */}
+          {/* Profile and settings */}
           <div className="flex items-center gap-4">
+            <Link to="/profiles" title={t('profiles.title')} aria-label={t('profiles.title')}
+              className="text-cinema-muted hover:text-white transition" data-focusable="true">
+              <ProfileIcon className="w-5 h-5" />
+            </Link>
             <Link to="/settings" className="text-cinema-muted hover:text-white transition" data-focusable="true">
               <SettingsIcon className="w-5 h-5" />
             </Link>
@@ -90,6 +96,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   )
 }
 
+function ProfileIcon({ className }: { className?: string }) {
+  return <svg className={className} fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+}
 function HomeIcon({ className }: { className?: string }) {
   return <svg className={className} fill="currentColor" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
 }

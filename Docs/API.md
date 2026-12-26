@@ -14,12 +14,12 @@ Base server: `http://<host>:8090`. No authentication.
 | GET | `/api/v1/admin/stats` |
 | GET | `/api/v1/health` |
 | GET | `/api/v1/bootstrap/status` |
-| POST | `/api/v1/bootstrap/initialize` |
 | GET | `/api/v1/server/info` |
 | GET | `/api/v1/catalog/home` |
 | GET | `/api/v1/catalog/search` |
 | GET | `/api/v1/catalog/titles/{id}` |
 | GET | `/api/v1/catalog/genres` |
+| GET | `/api/v1/catalog/providers?type=&externalId=` |
 | GET | `/api/v1/catalog/discover` |
 | GET | `/api/v1/catalog/requested` |
 | GET | `/api/v1/catalog/new/movies` |
@@ -29,10 +29,14 @@ Base server: `http://<host>:8090`. No authentication.
 | GET | `/api/v1/library/titles` |
 | GET | `/api/v1/library/recently-added` |
 | GET | `/api/v1/library/unmatched` |
-| GET | `/api/v1/playback/media/{mediaFileId}/status` |
-| GET | `/api/v1/playback/media/{mediaFileId}/manifest.m3u8` |
-| POST | `/api/v1/playback/media/{mediaFileId}/prepare` |
 | GET | `/api/v1/playback/media/{mediaFileId}/tracks` |
+| POST | `/api/v1/playback/media/{mediaFileId}/stream?quality=` |
+| GET | `/api/v1/playback/streams/{key}` |
+| GET | `/api/v1/playback/media/{mediaFileId}/subtitles/search?languages=es,en` |
+| POST | `/api/v1/playback/media/{mediaFileId}/subtitles/download` |
+| GET | `/api/v1/profiles` |
+| POST | `/api/v1/profiles` |
+| DELETE | `/api/v1/profiles/{id}` |
 | POST | `/api/v1/playback/progress` |
 | GET | `/api/v1/playback/continue-watching` |
 | GET | `/api/v1/playback/media/{mediaFileId}/progress` |
@@ -49,4 +53,16 @@ Base server: `http://<host>:8090`. No authentication.
 | GET | `/api/v1/settings/media-paths` |
 | PATCH | `/api/v1/settings/user-preferences` |
 
-Static: `/hls/**` (segments), `/posters/**` (cached artwork).
+## Profiles
+
+Progress and requests belong to the profile named by the `X-Profile-Id` header; without it, to the main profile. Profiles have no password.
+
+## Settings
+
+`PATCH /api/v1/settings` accepts `metadata.tmdbApiKey`, `metadata.region`, `ui.defaultLanguage`, `subtitles.opensubtitlesApiKey`, `subtitles.opensubtitlesUsername` and `subtitles.opensubtitlesPassword`. The password is never returned.
+
+## Video
+
+`GET /hls/{key}/master.m3u8`, `/hls/{key}/{v|a0|…}/index.m3u8` and `/hls/{key}/{v|a0|…}/seg_{index}.ts`. See [Streaming](STREAMING.md).
+
+`/posters/**` serves cached artwork. `GET /tv.apk` downloads the TV app from `data/tv.apk`, if present. Cross-origin requests are accepted only from this computer and private network addresses.

@@ -1,7 +1,6 @@
 package com.homecinema.bootstrap;
 
 import com.homecinema.config.AppProperties;
-import com.homecinema.settings.SettingsService;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.web.context.WebServerInitializedEvent;
@@ -21,12 +20,10 @@ import java.util.List;
 public class BootstrapService {
 
     private final AppProperties props;
-    private final SettingsService settingsService;
     private int serverPort = 8090;
 
-    public BootstrapService(AppProperties props, SettingsService settingsService) {
+    public BootstrapService(AppProperties props) {
         this.props = props;
-        this.settingsService = settingsService;
     }
 
     @PostConstruct
@@ -88,15 +85,6 @@ public class BootstrapService {
             }
         } catch (Exception e) {
             log.debug("Could not open browser: {}", e.getMessage());
-        }
-    }
-
-    public void applyInitialSettings(String tmdbApiKey, String uiLanguage) {
-        if (tmdbApiKey != null && !tmdbApiKey.isBlank()) {
-            settingsService.set("metadata.tmdbApiKey", tmdbApiKey, "global");
-        }
-        if (uiLanguage != null && !uiLanguage.isBlank()) {
-            settingsService.set("ui.defaultLanguage", uiLanguage, "global");
         }
     }
 

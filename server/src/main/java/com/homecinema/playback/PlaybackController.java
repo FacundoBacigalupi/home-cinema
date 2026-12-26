@@ -21,27 +21,6 @@ public class PlaybackController {
         this.playbackService = playbackService;
     }
 
-    @GetMapping("/media/{mediaFileId}/status")
-    public ResponseEntity<?> getHlsStatus(@PathVariable Long mediaFileId) {
-        return ResponseEntity.ok(playbackService.getHlsStatus(mediaFileId));
-    }
-
-    @GetMapping("/media/{mediaFileId}/manifest.m3u8")
-    public ResponseEntity<?> getManifest(@PathVariable Long mediaFileId) throws Exception {
-        String url = playbackService.getManifestUrl(mediaFileId);
-        return ResponseEntity.ok(Map.of("url", url, "mediaFileId", mediaFileId));
-    }
-
-    @PostMapping("/media/{mediaFileId}/prepare")
-    public ResponseEntity<?> prepare(@PathVariable Long mediaFileId) {
-        try {
-            String url = playbackService.getManifestUrl(mediaFileId);
-            return ResponseEntity.ok(Map.of("status", "ok", "url", url));
-        } catch (Exception e) {
-            return ResponseEntity.status(500).body(ApiResponse.error(e.getMessage()));
-        }
-    }
-
     @GetMapping("/media/{mediaFileId}/tracks")
     public ResponseEntity<?> getTracks(@PathVariable Long mediaFileId) {
         List<Map<String, Object>> tracks = playbackService.getTracks(mediaFileId);

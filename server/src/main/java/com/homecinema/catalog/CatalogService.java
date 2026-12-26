@@ -187,7 +187,6 @@ public class CatalogService {
         card.put("id", mf.getId());
         card.put("path", mf.getPath());
         card.put("status", mf.getStatus().name());
-        card.put("hlsReady", mf.isHlsReady());
         card.put("durationSec", mf.getDurationSec());
         card.put("width", mf.getWidth());
         card.put("height", mf.getHeight());

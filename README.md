@@ -18,7 +18,7 @@ Personal LAN media server with a Netflix-style UI. Streams your local video libr
 
 | Tool | Version |
 |------|---------|
-| Java JDK | 25+ |
+| Java JDK | 21+ |
 | Maven | 3.9+ |
 | Node.js | 20+ (managed automatically by frontend-maven-plugin) |
 | FFmpeg | 6.x — binaries expected at `server/tools/ffmpeg/bin/` (no system install needed) |
@@ -47,7 +47,7 @@ Build a single portable JAR that includes the React frontend:
 ```bash
 cd server
 mvn package -DskipTests
-java -jar target/home-cinema-1.0.0.jar
+java -jar target/homecinema-server-1.0.0.jar
 ```
 
 Open `http://localhost:8090` in any browser. No Node.js or npm required at runtime.
@@ -61,13 +61,41 @@ Open `http://localhost:8090` in any browser. No Node.js or npm required at runti
 
 Output: `dist/HomeCinema-1.0.0.zip` — extract anywhere and run `HomeCinema.bat`. Contains the JAR, FFmpeg binaries, default config, and empty media/data/cache folders.
 
+### Docker
+
+```bash
+docker compose up -d --build
+```
+
+Put your videos in `./media/movies` and `./media/series`, or change the volume in `docker-compose.yml`. The image has not been built or tested yet.
+
+## Android TV app
+
+`tv-app/` is a small native app that shows HomeCinema full screen. Build it with the Android SDK (platform and build tools) and a JDK; no Gradle needed:
+
+```powershell
+.\tv-app\build.ps1 -Sdk <android-sdk> -Jdk <jdk> -Out server\data\tv.apk
+```
+
+The app asks for the server address at home and, optionally, a second one for outside (for example a [Tailscale](https://tailscale.com) address), and uses the second only when the first does not answer. Hold Back (or press Menu) to change them; addresses that have worked are offered as buttons.
+
+On any device, **Settings → Servers** keeps a list of server addresses and switches between them. The second address and Tailscale are optional: at home the local address is enough.
+
+The server offers `data/tv.apk` at `http://<computer>:8090/tv.apk`, so the TV can install it over Wi-Fi (for example with the Downloader app). Keep the signing key (`homecinema-tv.keystore` in your home folder) to be able to update the app.
+## Tests
+
+```bash
+cd server
+mvn test
+```
+
 ## Configuration
 
 The server reads config from (in order of precedence):
 
 1. `config/application.yaml` next to the JAR (portable mode)
 2. `server/src/main/resources/application.yaml` (dev default)
-3. Environment variables: `HOMECINEMA_MEDIA_MOVIESPATH`, etc.
+3. Environment variables: `HOMECINEMA_MOVIES_PATH`, `HOMECINEMA_SERIES_PATH`, `HOMECINEMA_FFMPEG`, etc. (see `application.yaml`)
 
 Key settings:
 
@@ -80,9 +108,11 @@ homecinema:
     ffmpegPath:  ./tools/ffmpeg/bin/ffmpeg    # bundled — no system install needed
     ffprobePath: ./tools/ffmpeg/bin/ffprobe
   metadata:
-    tmdbApiKey: ""                             # set via Settings page or here
+    apiKey: ""                                 # or set it from the Settings page
   streaming:
-    hlsCachePath: ./cache/hls
+    cachePath: ./cache/hls
+    maxTranscodes: 2                           # videos re-encoded at the same time
+    maxCacheGb: 20
 ```
 
 ## Database
@@ -95,7 +125,7 @@ See [Docs/API.md](Docs/API.md).
 
 ## Tech stack
 
-- **Backend**: Spring Boot 3.3, Spring Data JPA, Hibernate 6, Flyway, SQLite, jjwt 0.12
+- **Backend**: Spring Boot 3.3, Spring Data JPA, Hibernate 6, Flyway, SQLite
 - **Frontend**: React 18, TypeScript, Vite 5, Tailwind CSS 3, hls.js, react-i18next, Axios
 - **Media**: FFmpeg (HLS transcoding), ffprobe (stream analysis)
 - **Metadata**: TMDb API v3 via WebClient
@@ -103,7 +133,7 @@ See [Docs/API.md](Docs/API.md).
 ## Tested on
 
 - PC (Windows 11) — Chrome, Edge
-- Android TV — browser-based, D-pad navigation supported
+- Android TV — the `tv-app` APK, at home and through Tailscale
 
 ## Potential improvements
 

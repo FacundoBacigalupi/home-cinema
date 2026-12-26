@@ -8,4 +8,5 @@ import java.util.List;
 @Repository
 public interface ScanErrorRepository extends JpaRepository<ScanError, Long> {
     List<ScanError> findByResolvedFalseOrderByCreatedAtDesc();
+    boolean existsByPathAndErrorCodeAndResolvedFalse(String path, String errorCode);
 }

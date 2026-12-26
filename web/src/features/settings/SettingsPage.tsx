@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { settingsApi } from '../../api/settingsApi'
 import { authApi } from '../../api/authApi'
 import { changeLanguage } from '../../i18n'
+import ServersSection from './ServersSection'
 
 export default function SettingsPage() {
   const { t, i18n } = useTranslation()
@@ -28,8 +29,9 @@ export default function SettingsPage() {
     setTimeout(() => setSaved(false), 2000)
   }
 
-  const handleSaveTmdbKey = async (key: string) => {
-    await settingsApi.updateSettings({ 'metadata.tmdbApiKey': key })
+  const handleSave = async (updates: Record<string, string>) => {
+    await settingsApi.updateSettings(updates)
+    setSettings(current => ({ ...current, ...updates }))
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
   }
@@ -80,15 +82,41 @@ export default function SettingsPage() {
           </button>
         </section>
 
+        <ServersSection />
+
         {/* TMDb API Key */}
         <section className="bg-cinema-surface rounded-2xl p-6 mb-4">
           <h2 className="font-semibold text-white mb-2">{t('settings.tmdbApiKey')}</h2>
           <p className="text-cinema-muted text-sm mb-4">{t('onboarding.tmdbKeyInfo')}</p>
-          <TmdbKeyForm
-            initialKey={settings['metadata.tmdbApiKey'] || ''}
-            onSave={handleSaveTmdbKey}
-            saveLabel={t('action.save')}
-            loadingLabel={t('common.loading')}
+          <SettingsForm
+            fields={[{ key: 'metadata.tmdbApiKey', label: t('settings.tmdbApiKey') }]}
+            values={settings}
+            onSave={handleSave}
+          />
+        </section>
+
+        {/* Streaming services */}
+        <section className="bg-cinema-surface rounded-2xl p-6 mb-4">
+          <h2 className="font-semibold text-white mb-4">{t('settings.region')}</h2>
+          <SettingsForm
+            fields={[{ key: 'metadata.region', label: t('settings.region') }]}
+            values={{ 'metadata.region': 'UY', ...settings }}
+            onSave={handleSave}
+          />
+        </section>
+
+        {/* Online subtitles */}
+        <section className="bg-cinema-surface rounded-2xl p-6 mb-4">
+          <h2 className="font-semibold text-white mb-2">{t('settings.subtitles')}</h2>
+          <p className="text-cinema-muted text-sm mb-4">{t('settings.subtitlesInfo')}</p>
+          <SettingsForm
+            fields={[
+              { key: 'subtitles.opensubtitlesApiKey', label: t('settings.apiKey') },
+              { key: 'subtitles.opensubtitlesUsername', label: t('settings.username') },
+              { key: 'subtitles.opensubtitlesPassword', label: t('settings.password'), secret: true },
+            ]}
+            values={settings}
+            onSave={handleSave}
           />
         </section>
 
@@ -119,28 +147,50 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   )
 }
 
-function TmdbKeyForm({ initialKey, onSave, saveLabel, loadingLabel }: { initialKey: string; onSave: (k: string) => Promise<void>; saveLabel: string; loadingLabel: string }) {
-  const [key, setKey] = useState(initialKey)
+interface Field {
+  key: string
+  label: string
+  /** Never sent back by the server: left blank means unchanged. */
+  secret?: boolean
+}
+
+function SettingsForm({ fields, values, onSave }: {
+  fields: Field[]
+  values: Record<string, string>
+  onSave: (updates: Record<string, string>) => Promise<void>
+}) {
+  const { t } = useTranslation()
+  const [edited, setEdited] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
-    try { await onSave(key) } finally { setLoading(false) }
+    try {
+      await onSave(edited)
+      setEdited({})
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex gap-3">
-      <input
-        type="text"
-        value={key}
-        onChange={e => setKey(e.target.value)}
-        placeholder="TMDb API Key"
-        className="flex-1 bg-cinema-card border border-cinema-border text-white rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cinema-accent"
-      />
-      <button type="submit" disabled={loading}
+    <form onSubmit={handleSubmit} className="flex flex-col gap-3 items-start">
+      {fields.map(field => (
+        <input
+          key={field.key}
+          type={field.secret ? 'password' : 'text'}
+          aria-label={field.label}
+          placeholder={field.label}
+          autoComplete={field.secret ? 'new-password' : 'off'}
+          value={edited[field.key] ?? values[field.key] ?? ''}
+          onChange={e => setEdited(current => ({ ...current, [field.key]: e.target.value }))}
+          className="w-full bg-cinema-card border border-cinema-border text-white rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cinema-accent"
+        />
+      ))}
+      <button type="submit" disabled={loading || Object.keys(edited).length === 0}
         className="bg-cinema-accent hover:bg-cinema-accent-hover disabled:opacity-50 text-white font-semibold px-4 py-2 rounded-lg text-sm transition">
-        {loading ? loadingLabel : saveLabel}
+        {loading ? t('common.loading') : t('action.save')}
       </button>
     </form>
   )

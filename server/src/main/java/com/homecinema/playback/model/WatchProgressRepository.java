@@ -17,4 +17,6 @@ public interface WatchProgressRepository extends JpaRepository<WatchProgress, Lo
 
     @Query("SELECT wp FROM WatchProgress wp WHERE wp.user = :user AND wp.completed = false ORDER BY wp.updatedAt DESC")
     List<WatchProgress> findContinueWatching(@Param("user") User user, Pageable pageable);
+
+    void deleteByUser(com.homecinema.users.User user);
 }

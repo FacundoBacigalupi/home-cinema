@@ -103,12 +103,9 @@ homecinema:
     ffmpegPath:  ./bin/ffmpeg.exe
     ffprobePath: ./bin/ffprobe.exe
   streaming:
-    hlsCachePath: ./cache/hls
+    cachePath: ./cache/hls
   poster:
     cachePath: ./cache/posters
-  security:
-    jwtSecret: CHANGE_ME_IN_PRODUCTION_USE_A_LONG_RANDOM_STRING
-    jwtExpirationMs: 604800000
 "@ | Out-File -Encoding utf8 (Join-Path $configDir "application.yaml")
 
 # Media/data/cache placeholders

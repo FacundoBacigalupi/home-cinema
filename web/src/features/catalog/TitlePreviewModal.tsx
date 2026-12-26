@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { requestsApi } from '../../api/requestsApi'
 import type { TitleCard } from '../../api/catalogApi'
+import WhereToWatch from '../../components/WhereToWatch'
 
-const TMDB_BACKDROP = 'https://image.tmdb.org/t/p/w780'
-const TMDB_POSTER   = 'https://image.tmdb.org/t/p/w342'
+const TMDB_BACKDROP = '/posters/tmdb/w780'
+const TMDB_POSTER   = '/posters/tmdb/w342'
 
 interface Props {
   title: TitleCard
@@ -70,6 +71,7 @@ export default function TitlePreviewModal({ title, onClose, onRequestSuccess }: 
       onClick={onClose}
     >
       <div
+        role="dialog"
         className="relative w-full max-w-lg mx-4 rounded-xl shadow-2xl bg-cinema-surface overflow-hidden max-h-[90vh] flex flex-col"
         onClick={e => e.stopPropagation()}
       >
@@ -114,6 +116,8 @@ export default function TitlePreviewModal({ title, onClose, onRequestSuccess }: 
               {title.overview}
             </p>
           )}
+
+          <WhereToWatch type={title.type} externalId={title.externalId} onServer={title.status === 'AVAILABLE'} />
 
           {error && (
             <p className="text-red-400 text-xs mb-3">{error}</p>

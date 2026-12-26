@@ -1,0 +1,326 @@
+package com.homecinema.tv;
+
+import android.app.Activity;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.text.InputType;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+
+/** The interface is the HomeCinema web app; this only remembers where the server is and shows it. */
+public class MainActivity extends Activity {
+
+    private static final String KEY = "serverAddress";
+    /** Optional second address, such as a Tailscale one, used when the first does not answer. */
+    private static final String OUTSIDE_KEY = "outsideAddress";
+    private static final String HISTORY_KEY = "serverHistory";
+    private static final String SUGGESTED = "192.168.1.3:8090";
+
+    private SharedPreferences preferences;
+    private FrameLayout root;
+    private WebView web;
+    private View fullscreen;
+    private WebChromeClient.CustomViewCallback fullscreenCallback;
+    private boolean heldBack;
+    private int attempt;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        preferences = getSharedPreferences("homecinema", MODE_PRIVATE);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Color.rgb(10, 10, 15));
+        setContentView(root);
+
+        if (preferences.getString(KEY, null) == null) showSetup(null);
+        else openReachable();
+    }
+
+    /** The home address is faster, so it goes first; the outside one is used only when home is silent. */
+    private void openReachable() {
+        final String home = preferences.getString(KEY, null);
+        final String outside = preferences.getString(OUTSIDE_KEY, null);
+        if (outside == null) {
+            open(home);
+            return;
+        }
+        root.removeAllViews();
+        destroyWeb();
+        root.addView(text("Conectando…", 20, Color.LTGRAY), fill());
+        final int current = ++attempt;
+        new Thread(() -> {
+            final String address = answers(home) ? home : outside;
+            runOnUiThread(() -> {
+                // The address screen may have been opened while waiting.
+                if (current == attempt && !isDestroyed()) open(address);
+            });
+        }).start();
+    }
+
+    private static boolean answers(String address) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(address + "/api/v1/health").openConnection();
+            connection.setConnectTimeout(2500);
+            connection.setReadTimeout(2500);
+            return connection.getResponseCode() == 200;
+        } catch (IOException e) {
+            return false;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    /** Addresses that have worked, newest first, offered as buttons so they are not typed again. */
+    private List<String> history() {
+        String stored = preferences.getString(HISTORY_KEY, "");
+        List<String> list = new ArrayList<>();
+        for (String address : stored.split("\n")) if (!address.isEmpty()) list.add(address);
+        return list;
+    }
+
+    /**
+     * Records a page that loaded. A new address means the server was changed in the web settings,
+     * so it becomes the one to open next time.
+     */
+    private void remember(String url) {
+        Uri uri = Uri.parse(url);
+        if (uri.getScheme() == null || uri.getAuthority() == null) return;
+        String address = uri.getScheme() + "://" + uri.getAuthority();
+        List<String> list = history();
+        list.remove(address);
+        list.add(0, address);
+        SharedPreferences.Editor editor = preferences.edit()
+                .putString(HISTORY_KEY, TextUtils.join("\n", list.subList(0, Math.min(list.size(), 5))));
+        if (!address.equals(preferences.getString(KEY, null))
+                && !address.equals(preferences.getString(OUTSIDE_KEY, null))) {
+            editor.putString(KEY, address).remove(OUTSIDE_KEY);
+            // Back must not return to the previous server.
+            web.clearHistory();
+        }
+        editor.apply();
+    }
+
+    private void open(String address) {
+        root.removeAllViews();
+        destroyWeb();
+        web = new WebView(this);
+        web.setBackgroundColor(Color.rgb(10, 10, 15));
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (view == web) remember(url);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                // Only the page itself: a missing poster must not send the user back to the setup screen.
+                if (request.isForMainFrame() && view == web) {
+                    showSetup("No se pudo conectar. Revisá que la compu esté prendida y la dirección.");
+                }
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                fullscreen = view;
+                fullscreenCallback = callback;
+                root.addView(view, fill());
+            }
+
+            @Override
+            public void onHideCustomView() {
+                leaveFullscreen();
+            }
+        });
+        root.addView(web, fill());
+        web.loadUrl(address);
+        web.requestFocus();
+    }
+
+    private void showSetup(String problem) {
+        attempt++;
+        root.removeAllViews();
+        destroyWeb();
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+
+        box.addView(text("HomeCinema", 34, Color.WHITE));
+        box.addView(text("Dirección en casa", 16, Color.LTGRAY));
+        final EditText home = field(preferences.getString(KEY, "http://" + SUGGESTED));
+        box.addView(home, new LinearLayout.LayoutParams(dp(360), ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        box.addView(text("Dirección fuera de casa (opcional, la de Tailscale)", 16, Color.LTGRAY));
+        final EditText outside = field(preferences.getString(OUTSIDE_KEY, ""));
+        box.addView(outside, new LinearLayout.LayoutParams(dp(360), ViewGroup.LayoutParams.WRAP_CONTENT));
+        outside.setOnEditorActionListener((view, action, event) -> {
+            connect(home.getText().toString(), outside.getText().toString());
+            return true;
+        });
+
+        Button button = new Button(this);
+        button.setText("Conectar");
+        button.setOnClickListener(view -> connect(home.getText().toString(), outside.getText().toString()));
+        box.addView(button, new LinearLayout.LayoutParams(dp(200), ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        if (problem != null) box.addView(text(problem, 15, Color.rgb(248, 113, 113)));
+
+        for (final String address : history()) {
+            Button previous = new Button(this);
+            previous.setAllCaps(false);
+            previous.setText(address.replaceFirst("^http://", ""));
+            previous.setOnClickListener(view -> connect(address, ""));
+            box.addView(previous, new LinearLayout.LayoutParams(dp(360), ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(box);
+        root.addView(scroll, fill());
+        button.requestFocus();
+    }
+
+    private EditText field(String address) {
+        EditText input = new EditText(this);
+        input.setText(address.replaceFirst("^http://", ""));
+        input.setTextColor(Color.WHITE);
+        input.setGravity(Gravity.CENTER);
+        input.setSingleLine();
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        input.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        return input;
+    }
+
+    private void connect(String home, String outside) {
+        String homeAddress = normalize(home);
+        if (homeAddress == null) return;
+        String outsideAddress = normalize(outside);
+        SharedPreferences.Editor editor = preferences.edit().putString(KEY, homeAddress);
+        if (outsideAddress == null) editor.remove(OUTSIDE_KEY);
+        else editor.putString(OUTSIDE_KEY, outsideAddress);
+        editor.apply();
+        openReachable();
+    }
+
+    private static String normalize(String typed) {
+        String address = typed.trim().replaceAll("/+$", "");
+        if (address.isEmpty()) return null;
+        return address.matches("(?i)^https?://.*") ? address : "http://" + address;
+    }
+
+    /** Back closes full screen, then goes back inside HomeCinema, then leaves the app. */
+    @Override
+    public void onBackPressed() {
+        if (fullscreen != null) leaveFullscreen();
+        else if (web != null && web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+
+    /**
+     * Holding Back (or pressing Menu) opens the address screen: most TV remotes have no Menu key.
+     * Handled here because the web view would otherwise take the key first.
+     */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int code = event.getKeyCode();
+        boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+        if (code == KeyEvent.KEYCODE_MENU && down) {
+            showSetup(null);
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_BACK) {
+            if (down && event.getRepeatCount() == 0) heldBack = false;
+            if (down && !heldBack && event.getEventTime() - event.getDownTime() > 1000) {
+                heldBack = true;
+                showSetup(null);
+            }
+            // Releasing a long press must not also go back.
+            if (heldBack) return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (web != null) web.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) web.onResume();
+    }
+
+    @Override
+    protected void onDestroy() {
+        destroyWeb();
+        super.onDestroy();
+    }
+
+    private void leaveFullscreen() {
+        if (fullscreen == null) return;
+        root.removeView(fullscreen);
+        fullscreen = null;
+        fullscreenCallback.onCustomViewHidden();
+        if (web != null) web.requestFocus();
+    }
+
+    private void destroyWeb() {
+        fullscreen = null;
+        if (web == null) return;
+        WebView old = web;
+        web = null;
+        old.destroy();
+    }
+
+    private TextView text(String value, int size, int color) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setGravity(Gravity.CENTER);
+        view.setPadding(dp(16), dp(8), dp(16), dp(8));
+        return view;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private static FrameLayout.LayoutParams fill() {
+        return new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+    }
+}

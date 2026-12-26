@@ -1,0 +1,11 @@
+.git
+web/node_modules
+web/dist
+server/target
+server/data
+server/cache
+server/media
+server/logs
+server/metadata
+server/tools
+dist

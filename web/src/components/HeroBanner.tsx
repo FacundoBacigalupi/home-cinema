@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { TitleCard } from '../api/catalogApi'
 
-const TMDB_BACKDROP = 'https://image.tmdb.org/t/p/w1280'
+const TMDB_BACKDROP = '/posters/tmdb/w1280'
 
 interface Props {
   title: TitleCard

@@ -35,7 +35,7 @@ export default function RequestsPage() {
       ) : (
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-4">
           {titles.map(title => (
-            <PosterCard key={title.id ?? title.externalId} title={title} onPreview={setPreview} />
+            <PosterCard key={title.id ?? title.externalId} title={title} onPreview={setPreview} className="!w-full" />
           ))}
         </div>
       )}

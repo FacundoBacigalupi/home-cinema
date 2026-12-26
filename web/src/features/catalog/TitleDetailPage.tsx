@@ -2,12 +2,12 @@ import React, { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { catalogApi } from '../../api/catalogApi'
-import { playbackApi } from '../../api/playbackApi'
 import RequestModal from './RequestModal'
+import WhereToWatch from '../../components/WhereToWatch'
 import type { TitleCard } from '../../api/catalogApi'
 
-const TMDB_BACKDROP = 'https://image.tmdb.org/t/p/w1280'
-const TMDB_POSTER = 'https://image.tmdb.org/t/p/w500'
+const TMDB_BACKDROP = '/posters/tmdb/w1280'
+const TMDB_POSTER = '/posters/tmdb/w500'
 
 export default function TitleDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -21,13 +21,7 @@ export default function TitleDetailPage() {
     if (!id) return
     catalogApi.getTitle(parseInt(id))
       .then(res => {
-        const data = res.data
-        setTitle(data)
-        // Start transcoding the first unready file so it's ready when user hits play
-        const firstUnready = data.mediaFiles?.find((mf: any) => mf.status === 'AVAILABLE' && !mf.hlsReady)
-        if (firstUnready) {
-          playbackApi.prepare(firstUnready.id).catch(() => {})
-        }
+        setTitle(res.data)
       })
       .catch(() => {})
       .finally(() => setLoading(false))
@@ -118,6 +112,8 @@ export default function TitleDetailPage() {
           {!title.overview && (
             <p className="text-cinema-muted mb-6 italic">{t('title.noOverview')}</p>
           )}
+
+          <WhereToWatch type={title.type} externalId={title.externalId} onServer={isAvailable} />
 
           {/* Actions */}
           <div className="flex gap-3 flex-wrap mb-8">

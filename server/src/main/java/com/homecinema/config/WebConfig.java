@@ -16,12 +16,6 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        // HLS files: m3u8 must not be cached; ts segments are immutable.
-        // Per-extension cache is handled by HlsCacheFilter.
-        registry.addResourceHandler("/hls/**")
-                .addResourceLocations("file:" + props.getStreaming().getCachePath() + "/")
-                .setCacheControl(org.springframework.http.CacheControl.noStore());
-
         // Poster images from cache
         registry.addResourceHandler("/posters/**")
                 .addResourceLocations("file:" + props.getPoster().getCachePath() + "/")
@@ -42,6 +36,7 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addViewController("/requests").setViewName("forward:/index.html");
         registry.addViewController("/settings").setViewName("forward:/index.html");
         registry.addViewController("/admin").setViewName("forward:/index.html");
+        registry.addViewController("/profiles").setViewName("forward:/index.html");
         registry.addViewController("/title/**").setViewName("forward:/index.html");
         registry.addViewController("/watch/**").setViewName("forward:/index.html");
         registry.addViewController("/tv").setViewName("forward:/index.html");

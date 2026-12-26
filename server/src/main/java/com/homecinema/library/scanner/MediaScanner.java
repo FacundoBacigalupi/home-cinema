@@ -14,6 +14,7 @@ import com.homecinema.media.model.MediaFile;
 import com.homecinema.media.model.MediaFileRepository;
 import com.homecinema.media.model.MediaTrack;
 import com.homecinema.media.model.MediaTrackRepository;
+import com.homecinema.media.stream.StreamService;
 import com.homecinema.media.tracks.TrackDetector;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
@@ -44,13 +45,15 @@ public class MediaScanner {
     private final JobRepository jobRepo;
     private final ScanErrorRepository scanErrorRepo;
     private final FileMatcherService fileMatcherService;
+    private final StreamService streams;
     private final AtomicBoolean scanning = new AtomicBoolean(false);
 
     public MediaScanner(AppProperties props, MediaFileRepository mediaFileRepo,
                         MediaTrackRepository mediaTrackRepo, TitleRepository titleRepo,
                         FfprobeService ffprobeService,
                         TrackDetector trackDetector, JobRepository jobRepo, ScanErrorRepository scanErrorRepo,
-                        FileMatcherService fileMatcherService) {
+                        FileMatcherService fileMatcherService, StreamService streams) {
+        this.streams = streams;
         this.props = props;
         this.mediaFileRepo = mediaFileRepo;
         this.mediaTrackRepo = mediaTrackRepo;
@@ -69,7 +72,8 @@ public class MediaScanner {
         }
     }
 
-    @Scheduled(fixedDelayString = "${homecinema.media.scanIntervalMinutes:60}000000", initialDelay = 30000)
+    @Scheduled(fixedDelayString = "${homecinema.media.scanIntervalMinutes:60}", initialDelayString = "1",
+            timeUnit = TimeUnit.MINUTES)
     public void scheduledScan() {
         scanAll();
     }
@@ -135,15 +139,20 @@ public class MediaScanner {
     @Transactional
     public boolean processFile(File file) throws Exception {
         String path = file.getAbsolutePath();
-        if (mediaFileRepo.existsByPath(path)) {
+        MediaFile known = mediaFileRepo.findByPath(path).orElse(null);
+        if (known != null && Objects.equals(known.getFileSize(), file.length())) {
             log.debug("File already indexed: {}", path);
             return false;
         }
 
-        // Wait for file to be stable (not still being copied)
-        waitForFileStable(file);
+        // A file that is still growing is left for a later scan.
+        if (!waitForFileStable(file)) {
+            log.info("Still being copied, will index later: {}", path);
+            return false;
+        }
 
-        MediaFile mf = new MediaFile();
+        // A known file whose size changed was indexed while incomplete, or was replaced.
+        MediaFile mf = known != null ? known : new MediaFile();
         mf.setPath(path);
         mf.setFileSize(file.length());
         mf.setStatus(MediaFile.Status.PROCESSING);
@@ -156,7 +165,7 @@ public class MediaScanner {
             mf.setHeight(probe.getHeight());
             mf.setVideoCodec(probe.getVideoCodec());
             mf.setContainer(probe.getFormatName());
-            mf.setStatus(MediaFile.Status.UNMATCHED);
+            mf.setStatus(mf.getTitle() != null ? MediaFile.Status.AVAILABLE : MediaFile.Status.UNMATCHED);
             mf = mediaFileRepo.save(mf);
 
             // Save tracks
@@ -173,7 +182,7 @@ public class MediaScanner {
         return true;
     }
 
-    private void waitForFileStable(File file) throws InterruptedException {
+    private boolean waitForFileStable(File file) throws InterruptedException {
         long lastSize = -1;
         long currentSize = file.length();
         int attempts = 0;
@@ -183,6 +192,7 @@ public class MediaScanner {
             currentSize = file.length();
             attempts++;
         }
+        return lastSize == currentSize;
     }
 
     private void startWatchService() {
@@ -253,7 +263,7 @@ public class MediaScanner {
                     }
                     mediaTrackRepo.deleteByMediaFile(mf);
                     mediaFileRepo.delete(mf);
-                    deleteHlsCache(fileId);
+                    streams.forget(fileId);
                     removed++;
                 } catch (Exception e) {
                     log.warn("Failed to remove missing file {}: {}", mf.getPath(), e.getMessage());
@@ -275,18 +285,6 @@ public class MediaScanner {
             }
         }
         if (removed > 0) log.info("Removed {} missing media files", removed);
-    }
-
-    private void deleteHlsCache(Long mediaFileId) {
-        File cacheRoot = new File(props.getStreaming().getCachePath());
-        String idPrefix = mediaFileId.toString();
-        File[] matches = cacheRoot.listFiles(f -> f.isDirectory()
-                && (f.getName().equals(idPrefix) || f.getName().startsWith(idPrefix + "_")));
-        if (matches == null) return;
-        for (File dir : matches) {
-            com.homecinema.playback.PlaybackService.deleteDirRecursive(dir.toPath());
-            log.debug("Deleted HLS cache dir: {}", dir.getName());
-        }
     }
 
     private boolean isVideoFile(File file) {

@@ -9,7 +9,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Component
@@ -171,6 +173,40 @@ public class TmdbMetadataProvider implements MetadataProvider {
             log.warn("TMDb discover failed for {}: {}", mediaType, e.getMessage());
             return List.of();
         }
+    }
+
+    @Override
+    public WatchProviders getWatchProviders(String mediaType, String externalId, String region) {
+        String type = "movie".equals(mediaType) ? "movie" : "tv";
+        try {
+            JsonNode node = get("/" + type + "/" + externalId + "/watch/providers", "");
+            return parseWatchProviders(node, region);
+        } catch (Exception e) {
+            // The exception text contains the request address, and with it the API key.
+            throw new IllegalStateException("TMDb watch providers failed for " + type + " " + externalId);
+        }
+    }
+
+    static WatchProviders parseWatchProviders(JsonNode node, String region) {
+        JsonNode country = node.path("results").path(region);
+        // "Free" and "with ads" are ways of streaming too.
+        List<WatchProviders.Service> stream = services(country, "flatrate", "free", "ads");
+        String link = country.path("link").asText("");
+        return new WatchProviders(region, link.startsWith("https://") ? link : null,
+                stream, services(country, "rent"), services(country, "buy"));
+    }
+
+    private static List<WatchProviders.Service> services(JsonNode country, String... kinds) {
+        Map<String, WatchProviders.Service> byName = new LinkedHashMap<>();
+        for (String kind : kinds) {
+            for (JsonNode p : country.path(kind)) {
+                String name = p.path("provider_name").asText("");
+                if (!name.isBlank()) {
+                    byName.putIfAbsent(name, new WatchProviders.Service(name, p.path("logo_path").asText("")));
+                }
+            }
+        }
+        return List.copyOf(byName.values());
     }
 
     @Override

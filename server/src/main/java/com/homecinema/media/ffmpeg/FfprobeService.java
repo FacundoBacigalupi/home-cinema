@@ -24,7 +24,7 @@ public class FfprobeService {
 
     public FfprobeResult probe(String filePath) throws Exception {
         String ffprobePath = props.getFfmpeg().getFfprobePath();
-        String ffprobe = resolvePath(ffprobePath);
+        String ffprobe = Executables.resolve(ffprobePath);
         
         List<String> cmd = List.of(
                 ffprobe, "-v", "error",
@@ -64,7 +64,8 @@ public class FfprobeService {
         FfprobeResult result = new FfprobeResult();
 
         JsonNode format = root.path("format");
-        result.setDurationSec((int) format.path("duration").asDouble(0));
+        result.setDurationSeconds(format.path("duration").asDouble(0));
+        result.setDurationSec((int) result.getDurationSeconds());
         result.setSize(format.path("size").asLong(0));
         result.setFormatName(format.path("format_name").asText(""));
 
@@ -82,7 +83,10 @@ public class FfprobeService {
             si.setDefault(stream.path("disposition").path("default").asInt(0) == 1);
             si.setForced(stream.path("disposition").path("forced").asInt(0) == 1);
 
-            if ("video".equals(si.getCodecType())) {
+            // Cover art is listed as a video stream too; only the first real one counts.
+            boolean cover = stream.path("disposition").path("attached_pic").asInt(0) == 1;
+            if ("video".equals(si.getCodecType()) && !cover && result.getVideoCodec() == null) {
+                si.setPixelFormat(stream.path("pix_fmt").asText(null));
                 si.setWidth(stream.path("width").asInt(0));
                 si.setHeight(stream.path("height").asInt(0));
                 result.setVideoCodec(si.getCodecName());
@@ -115,68 +119,5 @@ public class FfprobeService {
             case "rus" -> "ru";
             default -> lang.toLowerCase();
         };
-    }
-
-    private String resolvePath(String path) {
-        String osName = System.getProperty("os.name").toLowerCase();
-        boolean isWindows = osName.contains("win");
-        
-        // 1. Try exact path as configured
-        File f = new File(path);
-        if (f.exists()) return f.getAbsolutePath();
-        
-        // 2. If relative path, try with .exe extension on Windows
-        if (isWindows && !path.endsWith(".exe")) {
-            File winF = new File(path + ".exe");
-            if (winF.exists()) return winF.getAbsolutePath();
-        }
-        
-        // 3. Try relative to application directory (user.dir)
-        String appDir = System.getProperty("user.dir");
-        File appRelative = new File(appDir, path);
-        if (appRelative.exists()) return appRelative.getAbsolutePath();
-        
-        // 4. Try with .exe in application directory
-        if (isWindows && !path.endsWith(".exe")) {
-            File appRelativeExe = new File(appDir, path + ".exe");
-            if (appRelativeExe.exists()) return appRelativeExe.getAbsolutePath();
-        }
-        
-        // 5. Try to find in system PATH
-        String pathEnv = System.getenv("PATH");
-        if (pathEnv != null) {
-            String[] pathDirs = pathEnv.split(File.pathSeparator);
-            String execName = isWindows && !path.endsWith(".exe") ? path + ".exe" : path;
-            String baseName = new File(execName).getName();
-            
-            for (String dir : pathDirs) {
-                File pathFile = new File(dir, baseName);
-                if (pathFile.exists()) return pathFile.getAbsolutePath();
-            }
-        }
-        
-        // 6. Try portable tools directories
-        String[] portableDirs = {
-            "tools/ffmpeg",
-            "./tools/ffmpeg",
-            "../tools/ffmpeg",
-            "bin",
-            "./bin"
-        };
-        
-        String baseName = new File(path).getName();
-        for (String dir : portableDirs) {
-            File toolFile = new File(dir, baseName);
-            if (toolFile.exists()) return toolFile.getAbsolutePath();
-            
-            if (isWindows && !baseName.endsWith(".exe")) {
-                File toolFileExe = new File(dir, baseName + ".exe");
-                if (toolFileExe.exists()) return toolFileExe.getAbsolutePath();
-            }
-        }
-        
-        // 7. If all else fails, log warning and return the original path
-        log.warn("ffprobe executable not found at {}, falling back to system PATH", path);
-        return path;
     }
 }

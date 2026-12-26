@@ -1,9 +1,11 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import legacy from '@vitejs/plugin-legacy'
 import path from 'path'
 
 export default defineConfig({
-  plugins: [react()],
+  // TV browsers are often years behind: they get their own transpiled copy with polyfills.
+  plugins: [react(), legacy({ targets: ['chrome >= 49', 'safari >= 10', 'firefox >= 52'] })],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -28,6 +30,7 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
+    cssTarget: 'chrome61',
     emptyOutDir: true,
   },
 })

@@ -82,7 +82,7 @@ export default function LibraryPage() {
       ) : (
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-4">
           {filtered.map(title => (
-            <PosterCard key={title.id} title={title} onPreview={setPreviewTitle} />
+            <PosterCard key={title.id} title={title} onPreview={setPreviewTitle} className="!w-full" />
           ))}
         </div>
       )}

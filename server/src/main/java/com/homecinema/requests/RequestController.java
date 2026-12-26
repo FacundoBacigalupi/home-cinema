@@ -9,9 +9,10 @@ import com.homecinema.common.ApiResponse;
 import com.homecinema.requests.model.Request;
 import com.homecinema.requests.model.RequestRepository;
 import com.homecinema.users.User;
-import com.homecinema.users.UserRepository;
+import com.homecinema.users.CurrentProfile;
 import lombok.Data;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.LinkedHashMap;
@@ -23,23 +24,23 @@ public class RequestController {
 
     private final RequestRepository requestRepo;
     private final TitleRepository titleRepo;
-    private final UserRepository userRepo;
+    private final CurrentProfile profiles;
     private final CatalogService catalogService;
     private final MetadataProvider metadataProvider;
 
     public RequestController(RequestRepository requestRepo, TitleRepository titleRepo,
-                             UserRepository userRepo, CatalogService catalogService,
+                             CurrentProfile profiles, CatalogService catalogService,
                              MetadataProvider metadataProvider) {
         this.requestRepo = requestRepo;
         this.titleRepo = titleRepo;
-        this.userRepo = userRepo;
+        this.profiles = profiles;
         this.catalogService = catalogService;
         this.metadataProvider = metadataProvider;
     }
 
     @PostMapping("/api/v1/requests")
     public ResponseEntity<?> createRequest(@RequestBody CreateRequestBody body) {
-        User user = getSystemUser();
+        User user = profiles.get();
 
         // Find or create title
         Title title = titleRepo.findByProviderAndExternalId("tmdb", body.getExternalId())
@@ -76,6 +77,7 @@ public class RequestController {
         return ResponseEntity.ok(ApiResponse.ok("Request submitted"));
     }
 
+    @Transactional(readOnly = true)
     @GetMapping("/api/v1/requests")
     public ResponseEntity<?> listRequests() {
         return ResponseEntity.ok(
@@ -84,13 +86,15 @@ public class RequestController {
             .stream().map(this::toCard).toList());
     }
 
+    @Transactional(readOnly = true)
     @GetMapping("/api/v1/requests/mine")
     public ResponseEntity<?> myRequests() {
-        User user = getSystemUser();
+        User user = profiles.get();
         return ResponseEntity.ok(requestRepo.findByUserOrderByCreatedAtDesc(user)
                 .stream().map(this::toCard).toList());
     }
 
+    @Transactional(readOnly = true)
     @GetMapping("/api/v1/admin/requests")
     public ResponseEntity<?> allRequests() {
         return ResponseEntity.ok(requestRepo.findAll().stream().map(this::toCard).toList());
@@ -124,12 +128,6 @@ public class RequestController {
         }
         return m;
     }
-
-    private User getSystemUser() {
-        return userRepo.findAll().stream().findFirst()
-                .orElseGet(() -> userRepo.save(new User("system", "no-login", "ADMIN")));
-    }
-
 
     @Data
     public static class CreateRequestBody {

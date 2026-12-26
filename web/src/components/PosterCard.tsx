@@ -2,7 +2,7 @@ import React from 'react'
 import clsx from 'clsx'
 import type { TitleCard } from '../api/catalogApi'
 
-const TMDB_POSTER = 'https://image.tmdb.org/t/p/w342'
+const TMDB_POSTER = '/posters/tmdb/w185'
 
 interface Props {
   title: TitleCard

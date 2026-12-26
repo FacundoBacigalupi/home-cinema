@@ -101,7 +101,30 @@
     "fullscreen": "Pantalla completa",
     "exitFullscreen": "Salir de pantalla completa",
     "settings": "Ajustes del reproductor",
-    "transcoding": "Preparando video, puede tardar unos minutos..."
+    "preparing": "Preparando esa parte del video…",
+    "qualityAuto": "Auto",
+    "errors": {
+      "FILE_MISSING": "El archivo de video ya no está donde estaba.",
+      "FILE_COPYING": "El archivo todavía se está copiando. Probá de nuevo cuando termine.",
+      "FILE_DAMAGED": "El archivo parece incompleto o dañado: se corta en {{at}}. Copialo de nuevo.",
+      "CONVERSION_FAILED": "No se pudo convertir el video (cerca de {{at}}). El detalle está en Admin → Errores.",
+      "FFMPEG_MISSING": "No se encontró FFmpeg en el servidor.",
+      "SERVER_BUSY": "El servidor está convirtiendo otros videos. Probá de nuevo en un momento.",
+      "TIMEOUT": "El servidor está tardando demasiado en preparar el video.",
+      "NETWORK": "Se perdió la conexión con el servidor.",
+      "UNSUPPORTED": "Este navegador no puede reproducir el video.",
+      "GENERIC": "Error de reproducción. Probá de nuevo."
+    },
+    "searchSubtitles": "Buscar subtítulos en internet",
+    "noSubtitlesFound": "No se encontraron subtítulos.",
+    "matchesFile": "coincide con este archivo",
+    "subtitleErrors": {
+      "NOT_CONFIGURED": "Cargá tu clave de API de OpenSubtitles en Ajustes.",
+      "AUTH": "OpenSubtitles rechazó la clave o la cuenta. Revisalas en Ajustes.",
+      "QUOTA": "Llegaste al límite de descargas de OpenSubtitles. Probá mañana.",
+      "FILE_MISSING": "No se puede leer el archivo de video.",
+      "UNAVAILABLE": "OpenSubtitles no está disponible ahora."
+    }
   },
   "library": {
     "title": "Mi biblioteca",
@@ -123,6 +146,15 @@
     "alreadyRequested": "Ya solicitado"
   },
   "settings": {
+    "servers": "Servidores",
+    "serversInfo": "Servidores HomeCinema que usás desde este dispositivo. Elegí uno para cambiar; la lista queda guardada.",
+    "serverCurrent": "En uso",
+    "serverUse": "Usar",
+    "serverRemove": "Quitar",
+    "serverAdd": "Agregar",
+    "serverAddress": "Dirección del servidor",
+    "serverInvalid": "Eso no parece una dirección. Ejemplo: 192.168.1.3:8090",
+    "serverUnreachable": "No responde {{url}}. Revisá que la compu esté prendida.",
     "title": "Ajustes",
     "language": "Idioma de la interfaz",
     "metadataLanguage": "Idioma de metadatos",
@@ -138,7 +170,13 @@
       "SELECTED_AUDIO_ONLY": "Solo audio en idioma seleccionado",
       "SELECTED_AUDIO_OR_SUBTITLE": "Audio o subtítulos en idioma seleccionado",
       "ANY_DUBBED_AUDIO": "Cualquier doblaje disponible"
-    }
+    },
+    "subtitles": "Subtítulos en internet",
+    "subtitlesInfo": "Una clave de API gratuita de opensubtitles.com. La cuenta es opcional y permite más descargas.",
+    "apiKey": "Clave de API",
+    "username": "Usuario (opcional)",
+    "password": "Contraseña (opcional)",
+    "region": "País para los servicios de streaming (dos letras, ej. UY)"
   },
   "onboarding": {
     "welcome": "Bienvenido a HomeCinema",
@@ -216,5 +254,26 @@
     "or": "o",
     "movie": "Película",
     "series": "Serie"
+  },
+  "profiles": {
+    "title": "¿Quién está mirando?",
+    "main": "Principal",
+    "add": "Agregar perfil",
+    "namePlaceholder": "Nombre",
+    "delete": "Eliminar",
+    "manage": "Administrar perfiles",
+    "done": "Listo",
+    "nameUsed": "Ese nombre ya está en uso.",
+    "confirmDelete": "¿Eliminar el perfil \"{{name}}\" y su progreso?"
+  },
+  "providers": {
+    "title": "Dónde verla en {{country}}",
+    "onServer": "En tu servidor",
+    "none": "No está en ningún servicio de streaming de ese país.",
+    "stream": "Streaming",
+    "rent": "Alquilar",
+    "buy": "Comprar",
+    "open": "Abrir los enlaces",
+    "source": "Datos de streaming de JustWatch, a través de TMDb."
   }
 }

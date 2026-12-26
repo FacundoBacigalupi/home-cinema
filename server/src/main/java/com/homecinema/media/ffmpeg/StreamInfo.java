@@ -4,6 +4,7 @@ import lombok.Data;
 
 @Data
 public class StreamInfo {
+    private String pixelFormat;
     private int index;
     private String codecType;
     private String codecName;

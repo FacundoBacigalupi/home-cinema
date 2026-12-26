@@ -1,23 +1,13 @@
 # TODO
 
-## Bugs
-- [ ] The periodic scan runs about every 16.7 h, not every 60 min: `fixedDelayString` appends `000000` to the minutes. Use `fixedDelayString` with an ISO duration or `timeUnit = TimeUnit.MINUTES`.
-- [ ] `POST /devices/pairing/confirm` and `PATCH /settings/user-preferences` look up the logged-in username, which never exists since auth was removed, so they fail.
-
-## Security
-- [ ] Decide on auth: restore it (at least for admin and settings) or delete the leftover `requireLogin`, `jwtSecret`, `lanOnly` settings, which nothing enforces.
-- [ ] Tighten CORS: `http://172.*` also matches public addresses.
-- [ ] `PATCH /settings` accepts any key; validate it.
-
-## Medium
-- [ ] Update `README_USER.md`: it still describes accounts and user management.
-- [ ] Tests, starting with `FilenameParser` and `PlaybackService`.
-- [ ] Progressive playback while FFmpeg is still encoding.
-- [ ] Keep FFmpeg's error output for the Errors screen (it is discarded).
-- [ ] Limit concurrent transcodes and cap the cache size.
+## Pending checks
+- [ ] Try online subtitles with a real OpenSubtitles key: the client was written without access to the official API documentation and has not been run against the service.
+- [ ] Build and run the Docker image.
+- [ ] Check every player button on the TV with its remote.
 
 ## Ideas
-- [ ] Quality profiles (720p / 1080p / original).
-- [ ] External subtitle search.
-- [ ] Docker image.
-- [ ] Per-profile progress.
+- [ ] Choose 480p automatically when connecting through Tailscale.
+- [ ] Start the server with Windows.
+- [ ] Browse the catalog in the TV app while the computer is off.
+- [ ] Delete `FilenameParser`: nothing uses it (`FileMatcherService` does the parsing).
+- [ ] Save progress when the tab is closed, not only every 15 seconds.

@@ -15,7 +15,6 @@ public class AppProperties {
     private Metadata metadata = new Metadata();
     private Streaming streaming = new Streaming();
     private Ffmpeg ffmpeg = new Ffmpeg();
-    private Security security = new Security();
     private Poster poster = new Poster();
     private Logging logging = new Logging();
 
@@ -50,7 +49,11 @@ public class AppProperties {
         private String cachePath = "./cache/hls";
         private String defaultProfile = "auto";
         private boolean prepareOnDemand = true;
-        private int segmentDuration = 6;
+        private int segmentDuration = 4;
+        /** Videos that can be converted at the same time. */
+        private int maxTranscodes = 2;
+        /** Size limit of the converted video cache; 0 means no limit. */
+        private double maxCacheGb = 20;
     }
 
     @Data
@@ -59,14 +62,6 @@ public class AppProperties {
         // Can be overridden via HOMECINEMA_FFMPEG and HOMECINEMA_FFPROBE env vars
         private String ffmpegPath = "ffmpeg";
         private String ffprobePath = "ffprobe";
-    }
-
-    @Data
-    public static class Security {
-        private boolean lanOnly = true;
-        private boolean requireLogin = true;
-        private String jwtSecret = "homecinema-default-secret";
-        private long jwtExpirationMs = 2592000000L; // 30 days
     }
 
     @Data

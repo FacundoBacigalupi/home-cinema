@@ -63,9 +63,10 @@ public class FileMatcherService {
     private static final Pattern P_FOLDER_SEASON_NUM = Pattern.compile(
             "^(.+?)[. _-]+(\\d{1,2})\\s*$");
 
+    // Greedy on purpose: in "Blade Runner 2049 (2017)" the release year is the last one.
     // ── Movie year ───────────────────────────────────────────────────────────────
     private static final Pattern P_YEAR = Pattern.compile(
-            "^(.+?)[. _(\\[]+((19|20)\\d{2})[). \\]_]");
+            "^(.+)[. _(\\[]+((19|20)\\d{2})[). \\]_]");
 
     // ── Quality tags to strip ────────────────────────────────────────────────────
     private static final Pattern QUALITY_TAGS = Pattern.compile(
@@ -178,13 +179,7 @@ public class FileMatcherService {
             return false;
         }
 
-        TitleMetadata best = result.getResults().get(0);
-        if (parsed.getYear() > 0) {
-            String yearStr = String.valueOf(parsed.getYear());
-            best = result.getResults().stream()
-                    .filter(m -> m.getReleaseDate() != null && m.getReleaseDate().startsWith(yearStr))
-                    .findFirst().orElse(best);
-        }
+        TitleMetadata best = bestMovie(result.getResults(), parsed);
 
         Title title = catalogService.getOrCreateTitle(best);
         markAvailable(title);
@@ -196,6 +191,22 @@ public class FileMatcherService {
         log.info("Matched [movie] '{}' → '{}' ({})",
                 new File(mf.getPath()).getName(), title.getTitle(), title.getReleaseDate());
         return true;
+    }
+
+    /** The first result of the right year, preferring one whose title is exactly the file's. */
+    static TitleMetadata bestMovie(List<TitleMetadata> results, ParsedFilename parsed) {
+        List<TitleMetadata> sameYear = results;
+        if (parsed.getYear() > 0) {
+            String year = String.valueOf(parsed.getYear());
+            sameYear = results.stream()
+                    .filter(m -> m.getReleaseDate() != null && m.getReleaseDate().startsWith(year))
+                    .toList();
+            if (sameYear.isEmpty()) sameYear = results;
+        }
+        return sameYear.stream()
+                .filter(m -> parsed.getTitle().equalsIgnoreCase(m.getTitle())
+                        || parsed.getTitle().equalsIgnoreCase(m.getOriginalTitle()))
+                .findFirst().orElse(sameYear.get(0));
     }
 
     // ── Filename parsing ──────────────────────────────────────────────────────────
@@ -213,9 +224,11 @@ public class FileMatcherService {
         m = P_NxNN.matcher(baseName);
         if (m.find()) return series(m.group(1), m.group(2), m.group(3));
 
-        // 4. Compact SEE — "Blue Bloods 601"
+        // 4. Compact SEE — "Blue Bloods 601". Only under series/: films like "Agent 327" have numbers too.
         m = P_COMPACT_SEE.matcher(baseName);
-        if (m.find()) return series(m.group(1), m.group(2), m.group(3));
+        if (fullPath.replace('\\', '/').toLowerCase().contains("/series/") && m.find()) {
+            return series(m.group(1), m.group(2), m.group(3));
+        }
 
         // 5. Bare episode at start of filename — show name comes from folder hierarchy
         m = P_BARE_SxEx.matcher(baseName);

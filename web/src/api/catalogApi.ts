@@ -39,8 +39,24 @@ export interface HomeData {
   requestedByUsers?: TitleCard[]
 }
 
+export interface StreamingService {
+  name: string
+  logoPath: string
+}
+
+export interface WatchProviders {
+  region: string
+  link: string | null
+  stream: StreamingService[]
+  rent: StreamingService[]
+  buy: StreamingService[]
+}
+
 export const catalogApi = {
-  getHome: (lang = 'en-US', contentMode = 'ALL', limit = 50) =>
+  getProviders: (type: string, externalId: string) =>
+    client.get<WatchProviders>('/catalog/providers', { params: { type, externalId } }),
+
+  getHome: (lang = 'en-US', contentMode = 'ALL', limit = 20) =>
     client.get<HomeData>('/catalog/home', { params: { lang, contentMode, limit } }),
 
   search: (q: string, type = 'all', lang = 'en-US', page = 1) =>

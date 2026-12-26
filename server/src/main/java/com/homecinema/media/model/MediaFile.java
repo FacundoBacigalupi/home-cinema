@@ -53,9 +53,6 @@ public class MediaFile {
     @Column(nullable = false)
     private Status status = Status.PROCESSING;
 
-    @Column(name = "hls_ready")
-    private boolean hlsReady = false;
-
     @Column(name = "added_at")
     private LocalDateTime addedAt = LocalDateTime.now();
 

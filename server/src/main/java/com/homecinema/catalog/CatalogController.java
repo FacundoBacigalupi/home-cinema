@@ -1,5 +1,6 @@
 package com.homecinema.catalog;
 
+import com.homecinema.catalog.provider.WatchProviders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -12,8 +13,16 @@ public class CatalogController {
 
     private final CatalogService catalogService;
 
-    public CatalogController(CatalogService catalogService) {
+    private final WatchProviderService watchProviders;
+
+    public CatalogController(CatalogService catalogService, WatchProviderService watchProviders) {
         this.catalogService = catalogService;
+        this.watchProviders = watchProviders;
+    }
+
+    @GetMapping("/providers")
+    public WatchProviders providers(@RequestParam String type, @RequestParam String externalId) {
+        return watchProviders.find(type, externalId);
     }
 
     @GetMapping("/home")

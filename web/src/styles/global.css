@@ -56,3 +56,13 @@ video::-webkit-media-controls-enclosure { display: none !important; }
 
 /* Prevent text selection on cards */
 .no-select { user-select: none; -webkit-user-select: none; }
+
+/* Remote control focus in the player */
+.player button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* TV browsers older than Chrome 88 have no aspect-ratio: give the boxes their height the old way. */
+@supports not (aspect-ratio: 1) {
+  .poster-card { position: relative; height: 0; padding-top: 150%; }
+  .backdrop-card { position: relative; height: 0; padding-top: 56.25%; }
+  .poster-card > *, .backdrop-card > * { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+}

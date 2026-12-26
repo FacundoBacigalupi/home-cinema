@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import Hls from 'hls.js'
 import { playbackApi, type TrackInfo, type AdjacentEpisodes } from '../../api/playbackApi'
+import { useStream } from './useStream'
+import SubtitleSearch from './SubtitleSearch'
 
 const PROGRESS_INTERVAL = 15000
 
@@ -37,27 +38,29 @@ export default function PlayerPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const videoRef = useRef<HTMLVideoElement>(null)
-  const hlsRef = useRef<Hls | null>(null)
   const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const hideControlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const [loading, setLoading] = useState(true)
-  const [transcoding, setTranscoding] = useState(false)
-  const [error, setError] = useState('')
+  const { hlsRef, positionRef, duration, loading, preparing, problem, warning, quality, qualities,
+    setQuality, seekTo, retry } = useStream(parseInt(mediaFileId ?? '0'), videoRef)
+
   const [tracks, setTracks] = useState<TrackInfo[]>([])
   const [showControls, setShowControls] = useState(true)
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
-  const [duration, setDuration] = useState(0)
   const [volume, setVolume] = useState(1)
   const [isFullscreen, setIsFullscreen] = useState(false)
-  const [showSubMenu, setShowSubMenu] = useState<'audio' | 'subtitle' | null>(null)
+  const [showSubMenu, setShowSubMenu] = useState<'audio' | 'subtitle' | 'quality' | null>(null)
   const [activeSubtitle, setActiveSubtitle] = useState<number | null>(null)
   const [subtitleCues, setSubtitleCues] = useState<VttCue[]>([])
+  const [searchingSubtitles, setSearchingSubtitles] = useState(false)
   const [adjacent, setAdjacent] = useState<AdjacentEpisodes | null>(null)
   const [autoNextCountdown, setAutoNextCountdown] = useState<number | null>(null)
   const autoNextTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const playButtonRef = useRef<HTMLButtonElement>(null)
+  // A remote has few keys: OK moves into the control bar, where the arrows walk the buttons.
+  const browsingControls = useRef(false)
 
   const resetHideTimer = useCallback(() => {
     setShowControls(true)
@@ -65,120 +68,31 @@ export default function PlayerPage() {
     hideControlsTimer.current = setTimeout(() => setShowControls(false), 3000)
   }, [])
 
+  // Uses the remembered position: the video element reads 0 while a stream is being reloaded.
   const saveProgress = useCallback(() => {
-    if (!mediaFileId || !videoRef.current) return
-    const pos = Math.floor(videoRef.current.currentTime)
-    const dur = Math.floor(videoRef.current.duration) || 0
-    if (pos > 0) playbackApi.saveProgress(parseInt(mediaFileId), pos, dur).catch(() => {})
-  }, [mediaFileId])
+    if (!mediaFileId || !duration) return
+    const pos = Math.floor(positionRef.current)
+    if (pos > 0) playbackApi.saveProgress(parseInt(mediaFileId), pos, Math.floor(duration)).catch(() => {})
+  }, [mediaFileId, duration, positionRef])
 
-  // Load HLS with polling
+  useEffect(() => {
+    const timer = setInterval(saveProgress, PROGRESS_INTERVAL)
+    return () => {
+      clearInterval(timer)
+      saveProgress()
+    }
+  }, [saveProgress])
+
+  // Reset what belongs to the previous video
   useEffect(() => {
     if (!mediaFileId) return
-    const id = parseInt(mediaFileId)
-    let pollTimer: ReturnType<typeof setTimeout> | null = null
-    let cancelled = false
-
-    setLoading(true)
-    setTranscoding(false)
-    setError('')
     setCurrentTime(0)
-    setDuration(0)
     setTracks([])
     setActiveSubtitle(null)
     setSubtitleCues([])
+    setSearchingSubtitles(false)
     setAutoNextCountdown(null)
-    if (autoNextTimer.current) clearTimeout(autoNextTimer.current)
-
-    hlsRef.current?.destroy()
-    hlsRef.current = null
-
-    const loadHls = (url: string) => {
-      const video = videoRef.current
-      if (!video || cancelled) return
-      if (Hls.isSupported()) {
-        const hls = new Hls({
-          enableWorker: true,
-          lowLatencyMode: false,
-          maxBufferLength: 60,
-          maxMaxBufferLength: 600,
-          nudgeOffset: 1,
-          nudgeMaxRetry: 10,
-          maxBufferHole: 2,
-        })
-        hlsRef.current = hls
-        hls.loadSource(url)
-        hls.attachMedia(video)
-        hls.on(Hls.Events.MANIFEST_PARSED, () => {
-          setLoading(false)
-          setTranscoding(false)
-          playbackApi.getProgress(id).then(res => {
-            const { positionSec, completed } = res.data
-            if (!completed && positionSec > 10) {
-              video.currentTime = positionSec
-            }
-            video.play().catch(() => {})
-          }).catch(() => {
-            video.play().catch(() => {})
-          })
-        })
-        hls.on(Hls.Events.ERROR, (_, data) => {
-          if (!data.fatal) {
-            if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError()
-            return
-          }
-          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
-            hls.startLoad()
-          } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
-            hls.recoverMediaError()
-          } else {
-            setError(t('player.error'))
-          }
-        })
-      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-        video.src = url
-        video.addEventListener('loadedmetadata', () => { setLoading(false); video.play() })
-      } else {
-        setError(t('player.error'))
-      }
-    }
-
-    const pollUntilReady = async () => {
-      try {
-        const statusRes = await playbackApi.getStatus(id)
-        if (cancelled) return
-        if (statusRes.data.hlsReady) {
-          setTranscoding(false)
-          const [manifestRes, tracksRes] = await Promise.all([
-            playbackApi.getManifest(id),
-            playbackApi.getTracks(id),
-          ])
-          setTracks(tracksRes.data)
-          loadHls(manifestRes.data.url)
-        } else {
-          setTranscoding(statusRes.data.transcoding)
-          pollTimer = setTimeout(pollUntilReady, 1000)
-        }
-      } catch {
-        if (!cancelled) setError(t('player.error'))
-      }
-    }
-
-    pollUntilReady()
-    progressTimerRef.current = setInterval(saveProgress, PROGRESS_INTERVAL)
-
-    return () => {
-      cancelled = true
-      if (pollTimer) clearTimeout(pollTimer)
-      hlsRef.current?.destroy()
-      hlsRef.current = null
-      if (progressTimerRef.current) clearInterval(progressTimerRef.current)
-      if (autoNextTimer.current) {
-        clearInterval(autoNextTimer.current)
-        autoNextTimer.current = null
-      }
-      saveProgress()
-    }
+    playbackApi.getTracks(parseInt(mediaFileId)).then(res => setTracks(res.data)).catch(() => {})
   }, [mediaFileId])
 
   // Fetch adjacent episodes
@@ -196,7 +110,6 @@ export default function PlayerPage() {
     const onPlay = () => setIsPlaying(true)
     const onPause = () => setIsPlaying(false)
     const onTimeUpdate = () => setCurrentTime(video.currentTime)
-    const onDuration = () => setDuration(video.duration)
     const onVolumeChange = () => setVolume(video.volume)
     const onEnded = () => {
       if (adjacent?.next) {
@@ -218,14 +131,12 @@ export default function PlayerPage() {
     video.addEventListener('play', onPlay)
     video.addEventListener('pause', onPause)
     video.addEventListener('timeupdate', onTimeUpdate)
-    video.addEventListener('durationchange', onDuration)
     video.addEventListener('volumechange', onVolumeChange)
     video.addEventListener('ended', onEnded)
     return () => {
       video.removeEventListener('play', onPlay)
       video.removeEventListener('pause', onPause)
       video.removeEventListener('timeupdate', onTimeUpdate)
-      video.removeEventListener('durationchange', onDuration)
       video.removeEventListener('volumechange', onVolumeChange)
       video.removeEventListener('ended', onEnded)
       if (autoNextTimer.current) {
@@ -241,6 +152,33 @@ export default function PlayerPage() {
       const video = videoRef.current
       if (!video) return
       if ((e.target as HTMLElement).tagName === 'INPUT') return
+      if (browsingControls.current) {
+        const buttons = Array.from(containerRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+        const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
+        if (e.key === 'Escape' || e.key === 'Backspace') {
+          e.preventDefault()
+          browsingControls.current = false
+          setShowSubMenu(null)
+          ;(document.activeElement as HTMLElement | null)?.blur()
+          return
+        }
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
+        if (step) {
+          e.preventDefault()
+          if (index < 0) playButtonRef.current?.focus()
+          else buttons[(index + step + buttons.length) % buttons.length].focus()
+          resetHideTimer()
+          return
+        }
+        // OK and space press the focused button on their own.
+        if (index >= 0 && (e.key === 'Enter' || e.key === ' ')) { resetHideTimer(); return }
+      } else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault()
+        browsingControls.current = true
+        playButtonRef.current?.focus()
+        resetHideTimer()
+        return
+      }
       switch (e.key) {
         case ' ':
         case 'MediaPlayPause':
@@ -250,12 +188,12 @@ export default function PlayerPage() {
           break
         case 'ArrowRight':
           e.preventDefault()
-          video.currentTime = Math.min(video.currentTime + 10, video.duration)
+          seekTo(video.currentTime + 10)
           resetHideTimer()
           break
         case 'ArrowLeft':
           e.preventDefault()
-          video.currentTime = Math.max(video.currentTime - 10, 0)
+          seekTo(video.currentTime - 10)
           resetHideTimer()
           break
         case 'ArrowUp':
@@ -279,7 +217,7 @@ export default function PlayerPage() {
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [isPlaying, navigate, resetHideTimer])
+  }, [isPlaying, navigate, resetHideTimer, seekTo])
 
   // Fullscreen change listener
   useEffect(() => {
@@ -296,9 +234,7 @@ export default function PlayerPage() {
   }, [isPlaying, loading, resetHideTimer])
 
   const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const video = videoRef.current
-    if (!video) return
-    video.currentTime = parseFloat(e.target.value)
+    seekTo(parseFloat(e.target.value))
   }
 
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -310,7 +246,7 @@ export default function PlayerPage() {
   const seek = (delta: number) => {
     const video = videoRef.current
     if (!video) return
-    video.currentTime = Math.max(0, Math.min(video.currentTime + delta, video.duration))
+    seekTo(video.currentTime + delta)
     resetHideTimer()
   }
 
@@ -367,7 +303,7 @@ export default function PlayerPage() {
   }
 
   const subtitleTracks = tracks.filter(t => t.type === 'SUBTITLE')
-  const audioTracks = tracks.filter(t => t.type === 'AUDIO' && !t.isCommentary)
+  const audioTracks = tracks.filter(t => t.type === 'AUDIO')
   const activeCue = subtitleCues.find(c => currentTime >= c.start && currentTime <= c.end) ?? null
 
   const goBack = () => {
@@ -386,8 +322,9 @@ export default function PlayerPage() {
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-screen bg-black overflow-hidden select-none"
+      className="player relative w-full h-screen bg-black overflow-hidden select-none"
       onMouseMove={resetHideTimer}
+      onMouseDown={() => { browsingControls.current = false }}
     >
       <video
         ref={videoRef}
@@ -396,22 +333,35 @@ export default function PlayerPage() {
       />
 
       {/* Loading spinner */}
-      {loading && (
+      {(loading || preparing) && !problem && (
         <div className="absolute inset-0 flex flex-col items-center justify-center z-20 gap-4 pointer-events-none">
           <div className="w-12 h-12 border-4 border-white border-t-transparent rounded-full animate-spin" />
-          {transcoding && (
-            <p className="text-white text-sm opacity-75">{t('player.transcoding')}</p>
-          )}
+          {preparing && <p className="text-white text-sm opacity-75">{t('player.preparing')}</p>}
         </div>
       )}
 
       {/* Error */}
-      {error && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center z-20 text-white">
-          <p className="text-lg mb-4">{error}</p>
-          <button onClick={() => navigate(-1)} className="bg-white text-black px-4 py-2 rounded-lg font-semibold">
-            {t('action.back')}
-          </button>
+      {problem && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center z-30 text-white bg-black/90 px-6 text-center">
+          <p className="text-lg mb-6 max-w-xl" role="alert">
+            {t(`player.errors.${problem.code}`, { at: problem.at, defaultValue: t('player.error') })}
+          </p>
+          <div className="flex gap-3">
+            <button autoFocus onClick={retry} className="bg-cinema-accent text-white px-4 py-2 rounded-lg font-semibold">
+              {t('action.retry')}
+            </button>
+            <button onClick={() => navigate(-1)} className="bg-white text-black px-4 py-2 rounded-lg font-semibold">
+              {t('action.back')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {warning && !problem && (
+        <div className="absolute top-4 left-16 right-4 z-20 flex justify-center pointer-events-none">
+          <p className="bg-yellow-900/90 text-yellow-100 text-sm px-4 py-2 rounded-lg" role="status">
+            {t(`player.errors.${warning.code}`, { at: warning.at, defaultValue: t('player.error') })}
+          </p>
         </div>
       )}
 
@@ -438,6 +388,19 @@ export default function PlayerPage() {
             </button>
           </div>
         </div>
+      )}
+
+      {searchingSubtitles && mediaFileId && (
+        <SubtitleSearch
+          mediaFileId={parseInt(mediaFileId)}
+          onClose={() => setSearchingSubtitles(false)}
+          onDownloaded={async trackId => {
+            setSearchingSubtitles(false)
+            const res = await playbackApi.getTracks(parseInt(mediaFileId))
+            setTracks(res.data)
+            setSubtitleTrack(trackId)
+          }}
+        />
       )}
 
       {/* Custom subtitle overlay */}
@@ -509,7 +472,8 @@ export default function PlayerPage() {
               </button>
 
               {/* Play/Pause */}
-              <button onClick={togglePlay} className="text-white hover:text-cinema-accent transition">
+              <button ref={playButtonRef} onClick={togglePlay}
+                className="text-white hover:text-cinema-accent transition rounded focus:outline-none focus:ring-2 focus:ring-cinema-accent">
                 {isPlaying ? (
                   <svg className="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
                 ) : (
@@ -568,6 +532,31 @@ export default function PlayerPage() {
                 />
               </div>
 
+              {/* Quality */}
+              {qualities.length > 0 && (
+                <div className="relative">
+                  <button
+                    onClick={() => setShowSubMenu(showSubMenu === 'quality' ? null : 'quality')}
+                    className="text-white text-xs bg-black/50 px-3 py-1 rounded hover:bg-black/70 transition"
+                  >
+                    {quality === 'auto' ? t('player.qualityAuto') : quality}
+                  </button>
+                  {showSubMenu === 'quality' && (
+                    <div className="absolute bottom-9 right-0 bg-cinema-surface rounded-lg shadow-xl p-2 min-w-44 z-20">
+                      {qualities.map(q => (
+                        <button
+                          key={q}
+                          onClick={() => { setQuality(q); setShowSubMenu(null) }}
+                          className={`block w-full text-left text-xs px-3 py-2 hover:bg-cinema-hover rounded ${q === quality ? 'text-cinema-accent font-semibold' : 'text-white'}`}
+                        >
+                          {q === 'auto' ? t('player.qualityAuto') : q}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Audio tracks */}
               {audioTracks.length > 1 && (
                 <div className="relative">
@@ -597,8 +586,7 @@ export default function PlayerPage() {
               )}
 
               {/* Subtitles */}
-              {subtitleTracks.length > 0 && (
-                <div className="relative">
+              <div className="relative">
                   <button
                     onClick={() => setShowSubMenu(showSubMenu === 'subtitle' ? null : 'subtitle')}
                     className={`text-xs px-3 py-1 rounded transition ${activeSubtitle ? 'bg-cinema-accent text-white' : 'text-white bg-black/50 hover:bg-black/70'}`}
@@ -622,10 +610,15 @@ export default function PlayerPage() {
                           {tr.displayName || tr.languageCode || 'Subtitle'}
                         </button>
                       ))}
+                      <button
+                        onClick={() => { setShowSubMenu(null); setSearchingSubtitles(true) }}
+                        className="block w-full text-left text-xs px-3 py-2 hover:bg-cinema-hover rounded text-white border-t border-cinema-border"
+                      >
+                        {t('player.searchSubtitles')}
+                      </button>
                     </div>
                   )}
-                </div>
-              )}
+              </div>
 
               {/* Fullscreen */}
               <button onClick={toggleFullscreen} className="text-white hover:text-cinema-accent transition">

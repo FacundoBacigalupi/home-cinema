@@ -26,15 +26,44 @@ export interface AdjacentEpisodes {
   nextTitle?: string
 }
 
+export interface OpenedStream {
+  key: string
+  url: string
+  durationSec: number
+  mode: 'copy' | 'transcode'
+  quality: string
+  qualities: string[]
+}
+
+export interface StreamStatus {
+  availableSec: number
+  complete: boolean
+  errorCode: string | null
+  errorAt: string | null
+}
+
+export interface OnlineSubtitle {
+  fileId: number
+  language: string
+  release: string
+  downloads: number
+  hearingImpaired: boolean
+  matchesFile: boolean
+}
+
 export const playbackApi = {
-  getManifest: (mediaFileId: number) =>
-    client.get<{ url: string; mediaFileId: number }>(`/playback/media/${mediaFileId}/manifest.m3u8`),
+  searchSubtitles: (mediaFileId: number, languages: string) =>
+    client.get<OnlineSubtitle[]>(`/playback/media/${mediaFileId}/subtitles/search`, { params: { languages } }),
 
-  getStatus: (mediaFileId: number) =>
-    client.get<{ hlsReady: boolean; transcoding: boolean; status: string }>(`/playback/media/${mediaFileId}/status`),
+  downloadSubtitle: (mediaFileId: number, s: OnlineSubtitle) =>
+    client.post<{ trackId: number }>(`/playback/media/${mediaFileId}/subtitles/download`,
+      { fileId: s.fileId, language: s.language, release: s.release }),
 
-  prepare: (mediaFileId: number) =>
-    client.post(`/playback/media/${mediaFileId}/prepare`),
+  openStream: (mediaFileId: number, quality: string) =>
+    client.post<OpenedStream>(`/playback/media/${mediaFileId}/stream`, null, { params: { quality } }),
+
+  getStreamStatus: (key: string) =>
+    client.get<StreamStatus>(`/playback/streams/${key}`),
 
   getTracks: (mediaFileId: number) =>
     client.get<TrackInfo[]>(`/playback/media/${mediaFileId}/tracks`),

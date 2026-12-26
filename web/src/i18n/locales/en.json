@@ -101,7 +101,30 @@
     "fullscreen": "Fullscreen",
     "exitFullscreen": "Exit Fullscreen",
     "settings": "Player Settings",
-    "transcoding": "Preparing video, this may take a few minutes..."
+    "preparing": "Preparing that part of the video…",
+    "qualityAuto": "Auto",
+    "errors": {
+      "FILE_MISSING": "The video file is no longer where it was.",
+      "FILE_COPYING": "The file is still being copied. Try again when it finishes.",
+      "FILE_DAMAGED": "The file looks incomplete or damaged: it stops at {{at}}. Copy it again.",
+      "CONVERSION_FAILED": "The video could not be converted (around {{at}}). Details are in Admin → Errors.",
+      "FFMPEG_MISSING": "FFmpeg was not found on the server.",
+      "SERVER_BUSY": "The server is converting other videos. Try again in a moment.",
+      "TIMEOUT": "The server is taking too long to prepare the video.",
+      "NETWORK": "Lost the connection with the server.",
+      "UNSUPPORTED": "This browser cannot play the video.",
+      "GENERIC": "Playback error. Try again."
+    },
+    "searchSubtitles": "Search subtitles online",
+    "noSubtitlesFound": "No subtitles found.",
+    "matchesFile": "matches this file",
+    "subtitleErrors": {
+      "NOT_CONFIGURED": "Add your OpenSubtitles API key in Settings.",
+      "AUTH": "OpenSubtitles rejected the key or the account. Check them in Settings.",
+      "QUOTA": "OpenSubtitles download limit reached. Try again tomorrow.",
+      "FILE_MISSING": "The video file cannot be read.",
+      "UNAVAILABLE": "OpenSubtitles is not available right now."
+    }
   },
   "library": {
     "title": "My Library",
@@ -123,6 +146,15 @@
     "alreadyRequested": "Already requested"
   },
   "settings": {
+    "servers": "Servers",
+    "serversInfo": "HomeCinema servers you use from this device. Choose one to switch; the list stays saved.",
+    "serverCurrent": "In use",
+    "serverUse": "Use",
+    "serverRemove": "Remove",
+    "serverAdd": "Add",
+    "serverAddress": "Server address",
+    "serverInvalid": "That does not look like an address. Example: 192.168.1.3:8090",
+    "serverUnreachable": "No answer from {{url}}. Check that the computer is on.",
     "title": "Settings",
     "language": "Interface Language",
     "metadataLanguage": "Metadata Language",
@@ -138,7 +170,13 @@
       "SELECTED_AUDIO_ONLY": "Selected Language Audio Only",
       "SELECTED_AUDIO_OR_SUBTITLE": "Selected Language Audio or Subtitle",
       "ANY_DUBBED_AUDIO": "Any Dubbed Audio"
-    }
+    },
+    "subtitles": "Online subtitles",
+    "subtitlesInfo": "A free API key from opensubtitles.com. An account is optional and allows more downloads.",
+    "apiKey": "API key",
+    "username": "Username (optional)",
+    "password": "Password (optional)",
+    "region": "Country for streaming services (two letters, e.g. UY)"
   },
   "onboarding": {
     "welcome": "Welcome to HomeCinema",
@@ -216,5 +254,26 @@
     "or": "or",
     "movie": "Movie",
     "series": "Series"
+  },
+  "profiles": {
+    "title": "Who's watching?",
+    "main": "Main",
+    "add": "Add profile",
+    "namePlaceholder": "Name",
+    "delete": "Delete",
+    "manage": "Manage profiles",
+    "done": "Done",
+    "nameUsed": "That name is already used.",
+    "confirmDelete": "Delete the profile \"{{name}}\" and its watch progress?"
+  },
+  "providers": {
+    "title": "Where to watch in {{country}}",
+    "onServer": "On your server",
+    "none": "Not on any streaming service there.",
+    "stream": "Streaming",
+    "rent": "Rent",
+    "buy": "Buy",
+    "open": "Open the links",
+    "source": "Streaming data by JustWatch, through TMDb."
   }
 }

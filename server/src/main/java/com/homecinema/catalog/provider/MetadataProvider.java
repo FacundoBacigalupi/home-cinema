@@ -26,6 +26,9 @@ public interface MetadataProvider {
 
     List<GenreMetadata> getGenres(String mediaType, String language);
 
+    /** Where a title can be watched in a country (ISO 3166-1 code). Throws when it cannot be checked. */
+    WatchProviders getWatchProviders(String mediaType, String externalId, String region);
+
     String getProviderName();
 
     boolean isAvailable();
