@@ -19,7 +19,7 @@ declare global {
   interface Window {
     HomeCinema?: Bridge
     serverIsBack?: () => void
-    offlineBack?: () => boolean
+    offlineBack?: () => boolean | 'exit'
   }
 }
 

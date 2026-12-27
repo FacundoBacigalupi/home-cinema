@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { useSpatialNavigation } from '../tv/useSpatialNavigation'
+import { useBackButton } from '../tv/useBackButton'
 import { offline } from '../offline/bridge'
 import { OfflineBadge } from '../offline/OfflineStatus'
 
@@ -17,6 +18,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
   const location = useLocation()
   useSpatialNavigation()
+  useBackButton()
 
   return (
     <div className="min-h-screen bg-cinema-bg">

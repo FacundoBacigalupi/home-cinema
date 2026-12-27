@@ -90,7 +90,7 @@ export default function TitlePreviewModal({ title, onClose, onRequestSuccess }: 
         onClick={e => e.stopPropagation()}
       >
         {/* Backdrop */}
-        <div className="relative h-56 bg-cinema-card">
+        <div className="relative h-56 flex-shrink bg-cinema-card" style={{ height: 'min(14rem, 28vh)' }}>
           {backdropSrc && (
             <img
               src={backdropSrc}
@@ -117,7 +117,7 @@ export default function TitlePreviewModal({ title, onClose, onRequestSuccess }: 
         </div>
 
         {/* Info */}
-        <div className="px-5 pb-5 pt-3 overflow-y-auto">
+        <div data-scroll className="px-5 pt-3 pb-2 overflow-y-auto min-h-0 flex-1">
           <h2 className="text-xl font-bold text-white leading-snug mb-1">{title.title}</h2>
 
           <div className="flex items-center gap-3 text-sm mb-3">
@@ -135,11 +135,13 @@ export default function TitlePreviewModal({ title, onClose, onRequestSuccess }: 
 
           <WhereToWatch type={title.type} externalId={title.externalId} onServer={title.status === 'AVAILABLE'} />
 
+        </div>
+
+        {/* Actions: outside the scrolling text, so a long description never hides them */}
+        <div className="px-5 pt-2 pb-5 flex-shrink-0">
           {error && (
             <p className="text-red-400 text-xs mb-3">{error}</p>
           )}
-
-          {/* Actions */}
           <div className="flex gap-3">
             {title.status === 'AVAILABLE' && offline && (
               <p className="text-cinema-muted text-sm py-2">{t('offline.play')}</p>

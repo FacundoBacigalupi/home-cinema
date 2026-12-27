@@ -61,6 +61,7 @@ export default function HorizontalRow({ title: rowTitle, items, onPreview, loadi
                        w-10 h-full bg-gradient-to-r from-cinema-bg to-transparent
                        flex items-center justify-center
                        opacity-0 group-hover/row:opacity-100 transition-opacity duration-200"
+            tabIndex={-1}
             aria-label="Scroll left"
           >
             <div className="bg-black/70 hover:bg-black rounded-full w-8 h-8 flex items-center justify-center text-white shadow-lg">
@@ -76,6 +77,7 @@ export default function HorizontalRow({ title: rowTitle, items, onPreview, loadi
                        w-10 h-full bg-gradient-to-l from-cinema-bg to-transparent
                        flex items-center justify-center
                        opacity-0 group-hover/row:opacity-100 transition-opacity duration-200"
+            tabIndex={-1}
             aria-label="Scroll right"
           >
             <div className="bg-black/70 hover:bg-black rounded-full w-8 h-8 flex items-center justify-center text-white shadow-lg">
@@ -87,7 +89,8 @@ export default function HorizontalRow({ title: rowTitle, items, onPreview, loadi
         <div
           ref={rowRef}
           className="flex gap-3 px-6 md:px-10 overflow-x-auto scrollbar-hide"
-          style={{ paddingTop: 16, paddingBottom: 16, marginTop: -8, marginBottom: -8 }}
+          // Room for the frame around the selected card, which the scrolling box would cut.
+          style={{ paddingTop: 24, paddingBottom: 24, marginTop: -16, marginBottom: -16, scrollPaddingLeft: 40, scrollPaddingRight: 40 }}
         >
           {loading || !near
             ? Array.from({ length: 6 }).map((_, i) => (

@@ -70,10 +70,23 @@ export function useSpatialNavigation() {
       const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]')
       const dialog = dialogs.length ? dialogs[dialogs.length - 1] : null
       const scope: ParentNode = dialog || document
-      const items = Array.from(scope.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(visible)
+      // Things taken out of the tab order are not for the remote either.
+      const items = Array.from(scope.querySelectorAll<HTMLElement>(FOCUSABLE))
+        .filter(item => item.getAttribute('tabindex') !== '-1' && visible(item))
       if (!items.length) return
       const page = items.filter(item => !barOf(item))
       const [dx, dy] = direction
+
+      // In a dialog, up and down read the text first and leave it once it is at its end.
+      const text = dialog?.querySelector<HTMLElement>('[data-scroll]')
+      if (text && dy !== 0) {
+        const rest = dy > 0 ? text.scrollHeight - text.clientHeight - text.scrollTop : text.scrollTop
+        if (rest > 1) {
+          e.preventDefault()
+          text.scrollTop += dy * 80
+          return
+        }
+      }
 
       // A screen may say where down should lead from one of its buttons.
       const target = dy > 0 ? active?.getAttribute('data-down') : null
@@ -111,8 +124,13 @@ export function useSpatialNavigation() {
         return
       }
       next.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-      // The top bar covers the first pixels of the page.
-      if (next.getBoundingClientRect().top < 80) window.scrollBy(0, next.getBoundingClientRect().top - 100)
+      if (dialog) return
+      // Near an edge (the top bar covers the first one) it is brought to the middle, so that the
+      // whole card and its frame are in sight.
+      const box = next.getBoundingClientRect()
+      if (box.top < 96 || box.bottom > window.innerHeight - 48) {
+        window.scrollBy(0, box.top + box.height / 2 - window.innerHeight / 2 - 20)
+      }
     }
     window.addEventListener('keydown', handleKey)
     window.addEventListener('mousedown', pointer)

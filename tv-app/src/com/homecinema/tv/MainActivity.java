@@ -446,7 +446,8 @@ public class MainActivity extends Activity {
         else if (web != null) {
             web.evaluateJavascript("window.offlineBack && window.offlineBack()", closed -> {
                 if ("true".equals(closed) || web == null) return;
-                if (web.canGoBack()) web.goBack();
+                // The page asks to leave when Back is pressed on the tabs of the home screen.
+                if (!"\"exit\"".equals(closed) && web.canGoBack()) web.goBack();
                 else finish();
             });
         }
