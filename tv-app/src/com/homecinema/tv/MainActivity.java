@@ -1,6 +1,7 @@
 package com.homecinema.tv;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.graphics.Color;
@@ -29,6 +30,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -60,6 +62,9 @@ public class MainActivity extends Activity {
     private Offline offline;
     /** Set while the catalog that works without the computer is on screen. */
     private boolean showingCatalog;
+    /** Asked about once per run: "later" must not come back with every screen. */
+    private boolean updateOffered;
+    private Updater updater;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     @Override
@@ -68,6 +73,7 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         preferences = getSharedPreferences("homecinema", MODE_PRIVATE);
         offline = new Offline(preferences);
+        updater = new Updater(this);
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(10, 10, 15));
         setContentView(root);
@@ -318,6 +324,7 @@ public class MainActivity extends Activity {
         web.loadUrl(address);
         web.requestFocus();
         keepCopy(address, attempt);
+        lookForUpdate(address);
     }
 
     /** Requests made while browsing must be in the copy before the server is turned off. */
@@ -327,6 +334,36 @@ public class MainActivity extends Activity {
             new Thread(() -> offline.sync(address)).start();
             keepCopy(address, current);
         }, 30000);
+    }
+
+    private void lookForUpdate(final String address) {
+        if (updateOffered) return;
+        new Thread(() -> {
+            if (!updater.isNewerAt(address)) return;
+            runOnUiThread(() -> {
+                if (updateOffered || isFinishing() || isDestroyed()) return;
+                updateOffered = true;
+                AlertDialog dialog = new AlertDialog.Builder(this)
+                        .setTitle("Hay una actualización de HomeCinema")
+                        .setMessage("Se instala en un momento. Android va a pedir que lo confirmes.")
+                        .setPositiveButton("Instalar", (shown, which) -> install(address))
+                        .setNegativeButton("Después", null)
+                        .show();
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).requestFocus();
+            });
+        }).start();
+    }
+
+    private void install(final String address) {
+        Toast.makeText(this, "Descargando la actualización…", Toast.LENGTH_LONG).show();
+        new Thread(() -> {
+            try {
+                updater.install(address);
+            } catch (IOException | RuntimeException e) {
+                runOnUiThread(() -> Toast.makeText(this, "No se pudo descargar la actualización.",
+                        Toast.LENGTH_LONG).show());
+            }
+        }).start();
     }
 
     private void showSetup(String problem) {

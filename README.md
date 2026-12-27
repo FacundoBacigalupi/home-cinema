@@ -77,6 +77,8 @@ While the server does not answer, the app shows the same web interface from the 
 On any device, **Settings → Servers** keeps a list of server addresses and switches between them. The second address and Tailscale are optional: at home the local address is enough.
 
 The server offers `data/tv.apk` at `http://<computer>:8090/tv.apk`, so the TV can install it over Wi-Fi (for example with the Downloader app). Keep the signing key (`homecinema-tv.keystore` in your home folder) to be able to update the app.
+
+To release an update, raise `$versionCode` and `$versionName` in `build.ps1`, build, and leave `tv.apk` and `tv.apk.version` in the server's `data` folder. The next time the app connects it offers to install it; no server restart is needed.
 ### Start with Windows and the admin shortcut
 
 ```powershell
@@ -85,6 +87,20 @@ The server offers `data/tv.apk` at `http://<computer>:8090/tv.apk`, so the TV ca
 ```
 
 It starts the server from `server/target` when you sign in and puts **HomeCinema Admin** on the desktop: a double click opens the admin page, starting the server first if needed. In the portable ZIP, `Install.bat` does the same. The first time, allow Java in the Windows firewall prompt, or other devices will not reach it. Stop the server before rebuilding.
+
+### Automatic updates
+
+An installation from the portable ZIP checks the GitHub releases every 30 minutes and updates the server (with its web app) and the TV app when nothing is being watched or uploaded. If the new server does not start, the previous one and its database are restored. The log is `logs\update.log`.
+
+To publish a release, commit, push and run:
+
+```powershell
+.\scripts\release.ps1 -Version 1.1.0 -Sdk <android-sdk> -Jdk <jdk>
+```
+
+The release holds only the server JAR and the TV APK. A computer is installed once from the portable ZIP; changes to its scripts, Java or FFmpeg need a new ZIP.
+
+Whoever can publish releases in the repository can run code on those computers, so protect the GitHub account with two-factor authentication.
 
 ## Tests
 

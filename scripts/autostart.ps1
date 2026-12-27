@@ -13,8 +13,9 @@ $ErrorActionPreference = 'Stop'
 
 $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'HomeCinema.lnk'
 $desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'HomeCinema Admin.lnk'
+$updater = Join-Path ([Environment]::GetFolderPath('Startup')) 'HomeCinema Updater.lnk'
 if ($Remove) {
-    foreach ($shortcut in $startup, $desktop) { if (Test-Path $shortcut) { Remove-Item $shortcut } }
+    foreach ($shortcut in $startup, $desktop, $updater) { if (Test-Path $shortcut) { Remove-Item $shortcut } }
     Write-Host 'HomeCinema will no longer start with Windows.'
     return
 }
@@ -58,6 +59,17 @@ $link.WindowStyle = 7
 $link.Description = 'HomeCinema admin'
 if ($icon) { $link.IconLocation = "$icon,0" }
 $link.Save()
+
+# Installed packages keep themselves up to date; a copy of the repository is updated with git.
+if (Test-Path (Join-Path $server.Folder 'version.txt')) {
+    $link = $shell.CreateShortcut($updater)
+    $link.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+    $link.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSScriptRoot\update.ps1`" -Watch"
+    $link.WindowStyle = 7
+    $link.Description = 'HomeCinema updates'
+    $link.Save()
+    if ($Start) { Invoke-Item $updater }
+}
 
 Write-Host "HomeCinema will start when you sign in, and '$([IO.Path]::GetFileNameWithoutExtension($desktop))' is on the desktop."
 if ($Start) { Invoke-Item $startup }

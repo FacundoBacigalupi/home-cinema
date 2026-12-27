@@ -407,6 +407,12 @@ public class StreamService {
         deleteRecursive(s.dir);
     }
 
+    /** A player asked for video in the last minutes: paused ones count too. */
+    public boolean isBeingWatched() {
+        long limit = System.currentTimeMillis() - 5 * 60_000;
+        return sessions.values().stream().anyMatch(s -> s.lastAccess > limit);
+    }
+
     @Scheduled(fixedDelay = 15_000)
     public void stopIdle() {
         long limit = System.currentTimeMillis() - IDLE_STOP_MS;

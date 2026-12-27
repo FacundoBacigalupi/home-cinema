@@ -33,6 +33,10 @@ On the TV, install the **Downloader** app and open `http://<computer address>:80
 
 The first time, type the server address. To change it later, **hold Back** for a second (or press Menu). Addresses that have worked are offered as buttons.
 
+### Updates
+
+When the server has a newer app, the TV shows **Hay una actualización de HomeCinema** after connecting. Choose **Instalar** and confirm on Android's screen; the first time, Android also asks to allow HomeCinema to install apps. To update a server computer, put the new `tv.apk` and `tv.apk.version` in its `data` folder.
+
 ### Without a connection to the server
 
 The app looks the same and shows **No connection to the server** below the top bar, if it has connected at least once since the TMDb key was set. You can browse and search the catalog, see where to watch each title and your library, and **Request** titles; requests are sent the next time the app finds the server. Watching your own files, settings and administration come back with the connection, and the sign turns into a **Connect** button.
@@ -42,6 +46,10 @@ The app looks the same and shows **No connection to the server** below the top b
 The TV and the computer only need to be on the same network. To reach the computer from somewhere else, install [Tailscale](https://tailscale.com) on the computer and on the device, with the same account, and use the computer's Tailscale address (it starts with `100.`). In the TV app, type it as the address outside the home; it is used only when the home address does not answer.
 
 Videos start in 480p when opened through a Tailscale address (the quality button changes it). Expect lower quality this way: it depends on the computer's upload speed, and a modest TV may stutter at 1080p or 720p, so try 480p. Do not open port 8090 to the internet: HomeCinema has no passwords.
+
+## Updates
+
+A computer installed with `Install.bat` updates HomeCinema by itself while it is on and nobody is using it. The TV then offers its own update. Nothing has to be done at the server.
 
 ## Seeing what was requested
 

@@ -30,6 +30,8 @@ public class MediaManagementService {
 
     private static final int IMPORT_DEPTH = 4;
 
+    private final java.util.concurrent.atomic.AtomicInteger uploads = new java.util.concurrent.atomic.AtomicInteger();
+
     private final AppProperties props;
     private final MediaFileRepository mediaFileRepo;
     private final TitleRepository titleRepo;
@@ -141,9 +143,14 @@ public class MediaManagementService {
 
     // ── Adding videos ────────────────────────────────────────────────────────────
 
+    public boolean isUploading() {
+        return uploads.get() > 0;
+    }
+
     public void upload(String kind, String show, String name, InputStream body) {
         Path target = target(kind, show, name);
         Path part = target.resolveSibling(target.getFileName() + ".part");
+        uploads.incrementAndGet();
         try {
             Files.createDirectories(target.getParent());
             Files.copy(body, part, StandardCopyOption.REPLACE_EXISTING);
@@ -153,6 +160,7 @@ public class MediaManagementService {
             throw new MediaManagementException("WRITE_FAILED");
         } finally {
             part.toFile().delete();
+            uploads.decrementAndGet();
         }
         scanner.scanAll();
     }

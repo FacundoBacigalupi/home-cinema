@@ -9,7 +9,10 @@ param(
     [string]$Jdk = $env:JAVA_HOME,
     [string]$Out = "$PSScriptRoot\build\homecinema-tv.apk",
     # Updates only install over an app signed with the same key, so keep this file.
-    [string]$Keystore = "$HOME\homecinema-tv.keystore"
+    [string]$Keystore = "$HOME\homecinema-tv.keystore",
+    # The TV offers an update when the server's number is higher. release.ps1 sets both.
+    [int]$VersionCode = 9,
+    [string]$VersionName = '1.8.0'
 )
 $ErrorActionPreference = 'Stop'
 
@@ -35,7 +38,7 @@ Copy-Item $web "$build\assets\web" -Recurse
 
 Invoke-Tool "$tools\aapt2.exe" compile --dir "$PSScriptRoot\res" -o "$build\res.zip"
 Invoke-Tool "$tools\aapt2.exe" link -I $android --manifest "$PSScriptRoot\AndroidManifest.xml" `
-    --min-sdk-version 23 --target-sdk-version 34 --version-code 8 --version-name 1.7.0 `
+    --min-sdk-version 23 --target-sdk-version 34 --version-code $versionCode --version-name $versionName `
     -o "$build\unsigned.apk" "$build\res.zip"
 
 $sources = Get-ChildItem "$PSScriptRoot\src" -Recurse -Filter *.java | Select-Object -ExpandProperty FullName
@@ -55,4 +58,5 @@ if (-not (Test-Path $Keystore)) {
 New-Item -ItemType Directory -Force (Split-Path $Out) | Out-Null
 Invoke-Tool "$tools\apksigner.bat" sign --ks $Keystore --ks-pass pass:homecinema --out $Out "$build\aligned.apk"
 Invoke-Tool "$tools\apksigner.bat" verify $Out
-Write-Host "Built $Out"
+Set-Content -Path "$Out.version" -Value $versionCode -Encoding ascii
+Write-Host "Built $Out (version $versionName)"

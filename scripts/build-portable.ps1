@@ -30,6 +30,7 @@ param(
     [switch]$SkipFrontend,
     [string]$FfmpegDir  = "$PSScriptRoot\..\server\tools\ffmpeg\bin",
     [string]$JreDir     = $env:JAVA_HOME,
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '1.0.0',
     [string]$OutputDir  = "$PSScriptRoot\..\dist"
 )
 
@@ -38,7 +39,6 @@ $ErrorActionPreference = 'Stop'
 
 $root       = Resolve-Path "$PSScriptRoot\.."
 $serverDir  = Join-Path $root "server"
-$version    = "1.0.0"
 $pkgName    = "HomeCinema-$version"
 $staging    = Join-Path $OutputDir "staging\$pkgName"
 
@@ -97,6 +97,9 @@ New-Item -ItemType Directory -Force $binDir | Out-Null
 Copy-Item $ffmpeg  (Join-Path $binDir "ffmpeg.exe")
 Copy-Item $ffprobe (Join-Path $binDir "ffprobe.exe")
 
+# What update.ps1 compares with the published releases
+$Version | Out-File -Encoding ascii (Join-Path $staging "version.txt")
+
 # Java runtime, with its licence files
 Copy-Item $JreDir (Join-Path $staging "jre") -Recurse
 
@@ -131,6 +134,7 @@ foreach ($d in @('media\movies','media\series','media\music','data','cache\hls',
 }
 
 if (Test-Path $apk) { Copy-Item $apk (Join-Path $staging "data\tv.apk") }
+if (Test-Path "$apk.version") { Copy-Item "$apk.version" (Join-Path $staging "data\tv.apk.version") }
 
 # Launcher script
 @"
@@ -155,7 +159,7 @@ if (`$LASTEXITCODE -ne 0) { Read-Host 'Press Enter to exit' }
 # Install.bat: start with Windows and put the admin shortcut on the desktop
 $scriptDir = Join-Path $staging "scripts"
 New-Item -ItemType Directory -Force $scriptDir | Out-Null
-foreach ($name in 'autostart.ps1', 'open-admin.ps1', 'locate.ps1') { Copy-Item "$PSScriptRoot\$name" $scriptDir }
+foreach ($name in 'autostart.ps1', 'open-admin.ps1', 'locate.ps1', 'update.ps1') { Copy-Item "$PSScriptRoot\$name" $scriptDir }
 Copy-Item (Join-Path $root "web\public\icon.png") $scriptDir
 @"
 @echo off
