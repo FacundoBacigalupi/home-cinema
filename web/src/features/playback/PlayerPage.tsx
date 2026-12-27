@@ -114,6 +114,23 @@ export default function PlayerPage() {
     }
   }, [saveProgress])
 
+  // Closing the tab or leaving the app does not run the cleanup above.
+  useEffect(() => {
+    const save = () => {
+      const pos = Math.floor(positionRef.current)
+      if (mediaFileId && duration && pos > 0) {
+        playbackApi.saveProgressOnExit(parseInt(mediaFileId), pos, Math.floor(duration))
+      }
+    }
+    const onHidden = () => { if (document.visibilityState === 'hidden') save() }
+    window.addEventListener('pagehide', save)
+    document.addEventListener('visibilitychange', onHidden)
+    return () => {
+      window.removeEventListener('pagehide', save)
+      document.removeEventListener('visibilitychange', onHidden)
+    }
+  }, [mediaFileId, duration, positionRef])
+
   // Reset what belongs to the previous video
   useEffect(() => {
     if (!mediaFileId) return

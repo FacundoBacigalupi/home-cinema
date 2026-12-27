@@ -82,6 +82,15 @@ The app asks for the server address at home and, optionally, a second one for ou
 On any device, **Settings → Servers** keeps a list of server addresses and switches between them. The second address and Tailscale are optional: at home the local address is enough.
 
 The server offers `data/tv.apk` at `http://<computer>:8090/tv.apk`, so the TV can install it over Wi-Fi (for example with the Downloader app). Keep the signing key (`homecinema-tv.keystore` in your home folder) to be able to update the app.
+### Start with Windows
+
+```powershell
+.\scripts\autostart.ps1 -Start          # add -Java <javaw.exe> if Java is not on the PATH
+.\scripts\autostart.ps1 -Remove
+```
+
+It starts the server from `server/target` when you sign in. The first time, allow Java in the Windows firewall prompt, or other devices will not reach it. Stop the server before rebuilding.
+
 ## Tests
 
 ```bash

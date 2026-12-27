@@ -13,11 +13,19 @@ export interface StreamProblem {
   at?: string
 }
 
+/** Through Tailscale the video travels encrypted and often over the internet, so it starts small. */
+function defaultQuality() {
+  const host = window.location.hostname
+  // Tailscale uses 100.64.0.0/10 and names ending in .ts.net.
+  const tailscale = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host) || /\.ts\.net$/i.test(host)
+  return tailscale ? '480p' : 'auto'
+}
+
 function savedQuality() {
   try {
-    return localStorage.getItem(QUALITY_KEY) || 'auto'
+    return localStorage.getItem(QUALITY_KEY) || defaultQuality()
   } catch {
-    return 'auto'
+    return defaultQuality()
   }
 }
 

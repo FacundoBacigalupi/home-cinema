@@ -1,4 +1,5 @@
 import client from './client'
+import { getProfileId } from './profile'
 
 export interface TrackInfo {
   id: number
@@ -73,6 +74,20 @@ export const playbackApi = {
 
   saveProgress: (mediaFileId: number, positionSec: number, durationSec: number) =>
     client.post('/playback/progress', { mediaFileId, positionSec, durationSec }),
+
+  /** For a page that is closing: a normal request would be cancelled with it. */
+  saveProgressOnExit: (mediaFileId: number, positionSec: number, durationSec: number) => {
+    if (!window.fetch) return
+    const profile = getProfileId()
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+    if (profile) headers['X-Profile-Id'] = profile
+    window.fetch('/api/v1/playback/progress', {
+      method: 'POST',
+      keepalive: true,
+      headers,
+      body: JSON.stringify({ mediaFileId, positionSec, durationSec }),
+    }).catch(() => {})
+  },
 
   getAdjacent: (mediaFileId: number) =>
     client.get<AdjacentEpisodes>(`/playback/media/${mediaFileId}/adjacent`),

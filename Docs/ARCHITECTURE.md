@@ -6,7 +6,7 @@
 
 | Package | Role |
 |---|---|
-| `library/scanner` | `MediaScanner` (folder watcher and scheduled scan), `FilenameParser` |
+| `library/scanner` | `MediaScanner` (folder watcher and scheduled scan) |
 | `library/matcher` | `FileMatcherService`: match files to TMDb every 2 minutes |
 | `media/ffmpeg`, `media/tracks` | Probe files, detect audio and subtitle tracks |
 | `media/stream` | On-demand HLS and its cache ([Streaming](STREAMING.md)) |

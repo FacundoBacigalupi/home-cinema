@@ -25,7 +25,7 @@ The first time, type the server address. To change it later, **hold Back** for a
 
 The TV and the computer only need to be on the same network. To reach the computer from somewhere else, install [Tailscale](https://tailscale.com) on the computer and on the device, with the same account, and use the computer's Tailscale address (it starts with `100.`). In the TV app, type it as the address outside the home; it is used only when the home address does not answer.
 
-Expect lower quality this way: it depends on the computer's upload speed, and a modest TV may stutter at 1080p or 720p, so try 480p. Do not open port 8090 to the internet: HomeCinema has no passwords.
+Videos start in 480p when opened through a Tailscale address (the quality button changes it). Expect lower quality this way: it depends on the computer's upload speed, and a modest TV may stutter at 1080p or 720p, so try 480p. Do not open port 8090 to the internet: HomeCinema has no passwords.
 
 ## File naming
 
