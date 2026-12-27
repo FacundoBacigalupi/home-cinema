@@ -18,7 +18,7 @@ public class SettingsController {
 
     /** The only keys the API may write. */
     private static final Set<String> EDITABLE = Set.of(
-            "metadata.tmdbApiKey", "metadata.region", "ui.defaultLanguage", "subtitles.opensubtitlesApiKey",
+            "metadata.tmdbApiKey", "metadata.region", "ui.defaultLanguage", "notifications.ntfyTopic", "subtitles.opensubtitlesApiKey",
             "subtitles.opensubtitlesUsername", "subtitles.opensubtitlesPassword");
 
     /** Written through the API but never sent back. */

@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { catalogApi } from '../../api/catalogApi'
-import RequestModal from './RequestModal'
+import { requestsApi } from '../../api/requestsApi'
 import WhereToWatch from '../../components/WhereToWatch'
 import { offline } from '../../offline/bridge'
 import type { TitleCard } from '../../api/catalogApi'
@@ -16,7 +16,32 @@ export default function TitleDetailPage() {
   const navigate = useNavigate()
   const [title, setTitle] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-  const [showRequest, setShowRequest] = useState(false)
+  const [requesting, setRequesting] = useState(false)
+  const [error, setError] = useState('')
+  const request = useRef<HTMLButtonElement>(null)
+
+  // As in the preview dialog: the remote starts on the button.
+  useEffect(() => { request.current?.focus() }, [title])
+
+  const leave = () => {
+    if (window.history.state?.idx > 0) navigate(-1)
+    else navigate('/')
+  }
+
+  const handleRequest = async () => {
+    if (requesting) return
+    setRequesting(true)
+    setError('')
+    try {
+      await requestsApi.createRequest(title.externalId, title.type, title.title, '')
+      leave()
+    } catch (e: any) {
+      const message = e.response?.data?.message
+      if (message?.includes('already')) leave()
+      else setError(message || t('error.generic'))
+      setRequesting(false)
+    }
+  }
 
   useEffect(() => {
     if (!id) return
@@ -134,13 +159,16 @@ export default function TitleDetailPage() {
             ) : (
               <>
                 <button
-                  onClick={() => setShowRequest(true)}
+                  ref={request}
+                  onClick={handleRequest}
+                  aria-disabled={requesting}
                   data-focusable="true"
                   className="flex items-center gap-2 bg-cinema-accent text-white font-bold px-6 py-3 rounded-lg hover:bg-cinema-accent-hover transition"
                 >
                   {t('action.request')}
                 </button>
                 <p className="w-full text-cinema-muted text-sm mt-1">{t('title.unavailableMessage')}</p>
+                {error && <p className="w-full text-red-400 text-sm">{error}</p>}
               </>
             )}
           </div>
@@ -214,13 +242,6 @@ export default function TitleDetailPage() {
         </div>
       </div>
 
-      {showRequest && (
-        <RequestModal
-          title={{ id: title.id, externalId: title.externalId, provider: title.provider, type: title.type, title: title.title, status: title.status }}
-          onClose={() => setShowRequest(false)}
-          onSuccess={() => setShowRequest(false)}
-        />
-      )}
     </div>
   )
 }

@@ -43,6 +43,12 @@ The TV and the computer only need to be on the same network. To reach the comput
 
 Videos start in 480p when opened through a Tailscale address (the quality button changes it). Expect lower quality this way: it depends on the computer's upload speed, and a modest TV may stutter at 1080p or 720p, so try 480p. Do not open port 8090 to the internet: HomeCinema has no passwords.
 
+## Seeing what was requested
+
+Open `http://<server address>:8090/requests` from any device while the server is on.
+
+To get a notice for each request, go to **Settings → Request notifications → Turn on**, install the **ntfy** app and subscribe to the topic shown there. The title name is sent through [ntfy.sh](https://ntfy.sh), a free external service; anyone who has the topic can read the notices. The TV app sends the notice even while the server is off, if it has connected to the server since the notices were turned on.
+
 ## File naming
 
 HomeCinema reads filenames to identify your media:

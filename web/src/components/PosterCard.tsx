@@ -31,7 +31,12 @@ export default function PosterCard({ title, onPreview, focusable = true, classNa
       tabIndex={focusable ? 0 : -1}
       data-focusable={focusable ? 'true' : undefined}
       onClick={() => onPreview(title)}
-      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onPreview(title) }}
+      onKeyDown={e => {
+        if (e.key !== 'Enter' && e.key !== ' ') return
+        // Otherwise the same press would also act on the button the dialog focuses.
+        e.preventDefault()
+        if (!e.repeat) onPreview(title)
+      }}
       aria-label={title.title}
       className={clsx(
         'group relative flex-shrink-0 w-44 cursor-pointer rounded-lg',

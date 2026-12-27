@@ -25,6 +25,7 @@ class Offline {
     private static final String LIBRARY = "library";
     private static final String PENDING = "pendingRequests";
     private static final String REQUESTED = "requested";
+    private static final String NOTIFY_TOPIC = "ntfyTopic";
     /** The language chosen in the web app, so both look the same. */
     private static final String WEB_LANGUAGE = "webLanguage";
 
@@ -60,7 +61,38 @@ class Offline {
         return preferences.getString(PENDING, "[]");
     }
 
-    synchronized void add(String entry) {
+    void add(String entry) {
+        store(entry);
+        new Thread(() -> announce(entry)).start();
+    }
+
+    /** With the server off, the app sends the notice itself and says so when it passes the request on. */
+    private void announce(String entry) {
+        String topic = preferences.getString(NOTIFY_TOPIC, "");
+        if (!topic.matches("[A-Za-z0-9_-]{8,64}")) return;
+        try {
+            JSONObject added = new JSONObject(entry);
+            String kind = "SERIES".equals(added.getString("type")) ? "Serie solicitada: " : "Película solicitada: ";
+            String notice = new JSONObject().put("topic", topic).put("title", "HomeCinema")
+                    .put("message", kind + added.optString("title")).toString();
+            if (post("https://ntfy.sh/", notice) != 200) return;
+            synchronized (this) {
+                JSONArray list = new JSONArray(pending());
+                for (int i = 0; i < list.length(); i++) {
+                    JSONObject item = list.getJSONObject(i);
+                    if (item.getString("externalId").equals(added.getString("externalId"))
+                            && item.getString("type").equals(added.getString("type"))) {
+                        item.put("notified", true);
+                    }
+                }
+                preferences.edit().putString(PENDING, list.toString()).apply();
+            }
+        } catch (IOException | JSONException ignored) {
+            // No internet: the server sends it when the request reaches it.
+        }
+    }
+
+    private synchronized void store(String entry) {
         try {
             JSONObject added = new JSONObject(entry);
             JSONArray list = without(added.getString("externalId"), added.getString("type"));
@@ -91,6 +123,12 @@ class Offline {
         return kept;
     }
 
+    private synchronized void keepRequested(JSONObject item) throws JSONException {
+        JSONArray list = new JSONArray(preferences.getString(REQUESTED, "[]"));
+        list.put(item);
+        preferences.edit().putString(REQUESTED, list.toString()).apply();
+    }
+
     /** Sends what is waiting and refreshes the copies. Runs off the main thread. */
     void sync(String server) {
         try {
@@ -101,15 +139,22 @@ class Offline {
                         .put("externalId", item.getString("externalId"))
                         .put("type", item.getString("type"))
                         .put("title", item.optString("title"))
+                        .put("notified", item.optBoolean("notified"))
                         .toString());
                 // 409: it had been requested already.
-                if (status == 200 || status == 409) remove(item.getString("externalId"), item.getString("type"));
+                if (status == 200 || status == 409) {
+                    // Kept as requested even if the server goes off before its list is read.
+                    keepRequested(item);
+                    remove(item.getString("externalId"), item.getString("type"));
+                }
             }
 
             JSONObject settings = new JSONObject(get(server + "/api/v1/settings"));
             SharedPreferences.Editor editor = preferences.edit();
             String key = settings.optString("metadata.tmdbApiKey");
             if (!key.isEmpty()) editor.putString(TMDB_KEY, key);
+            // Empty when the notices were turned off.
+            editor.putString(NOTIFY_TOPIC, settings.optString("notifications.ntfyTopic"));
             editor.putString(REGION, settings.optString("metadata.region", "UY"));
             String language = settings.optString("ui.defaultLanguage");
             if (!language.isEmpty()) editor.putString(LANGUAGE, language.startsWith("es") ? "es-ES" : "en-US");

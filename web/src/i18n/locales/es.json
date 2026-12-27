@@ -68,7 +68,7 @@
     "results": "Resultados de búsqueda",
     "noResults": "Sin resultados para \"{{query}}\"",
     "searchAll": "Buscar en catálogo",
-    "random": "Sorprendeme",
+    "random": "Sorpréndeme",
     "filters": "Filtros",
     "type": {
       "all": "Todo",
@@ -329,5 +329,12 @@
     "retry": "Reintentar",
     "address": "Dirección del servidor",
     "play": "Vas a poder reproducirlo cuando vuelva la conexión."
+  },
+  "notifications": {
+    "title": "Avisos de solicitudes",
+    "info": "Recibí un aviso cada vez que alguien solicita algo. Se envía el nombre del título a ntfy.sh, un servicio gratuito externo.",
+    "enable": "Activar avisos",
+    "disable": "Desactivar avisos",
+    "how": "Para recibirlos, instalá la app ntfy en tu celular y suscribite a este tema, o abrí el enlace en tu computadora. No lo compartas: quien lo tenga puede leer los avisos."
   }
 }

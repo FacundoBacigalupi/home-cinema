@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { focusQuietly, isTextBox, openKeyboard } from './remoteKeyboard'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, [tabindex]:not([tabindex="-1"])'
 const DIRECTIONS: Record<string, [number, number]> = {
@@ -42,14 +43,27 @@ function nearest(from: HTMLElement, items: HTMLElement[], [dx, dy]: [number, num
 export function useSpatialNavigation() {
   useEffect(() => {
     // The focus outline is only drawn while the arrows are being used.
-    const pointer = () => document.documentElement.classList.remove('remote')
+    const pointer = (e: MouseEvent) => {
+      document.documentElement.classList.remove('remote')
+      const target = e.target as HTMLElement
+      if (isTextBox(target) && target.readOnly) openKeyboard(target)
+    }
 
     const handleKey = (e: KeyboardEvent) => {
+      const active = document.activeElement as HTMLElement | null
+      if (isTextBox(active) && active.readOnly) {
+        // OK, or typing on a real keyboard, starts writing.
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          openKeyboard(active)
+          return
+        }
+        if (e.key.length === 1) active.readOnly = false
+      }
       const direction = DIRECTIONS[e.key]
       if (!direction || e.defaultPrevented) return
-      const active = document.activeElement as HTMLElement | null
       // In a text box, left and right move the cursor.
-      if (active?.tagName === 'INPUT' && direction[0] !== 0) return
+      if (isTextBox(active) && !active.readOnly && direction[0] !== 0) return
       document.documentElement.classList.add('remote')
 
       // With a dialog open, the focus stays inside it.
@@ -61,8 +75,12 @@ export function useSpatialNavigation() {
       const page = items.filter(item => !barOf(item))
       const [dx, dy] = direction
 
-      let next: HTMLElement | undefined
-      if (!active || items.indexOf(active) < 0) {
+      // A screen may say where down should lead from one of its buttons.
+      const target = dy > 0 ? active?.getAttribute('data-down') : null
+      let next: HTMLElement | undefined = (target && document.querySelector<HTMLElement>(target)) || undefined
+      if (next) {
+        // Already decided.
+      } else if (!active || items.indexOf(active) < 0) {
         next = page.find(item => item.getBoundingClientRect().bottom > 80) || items[0]
       } else {
         const bar = barOf(active)
@@ -87,7 +105,7 @@ export function useSpatialNavigation() {
         if (dy !== 0 && !dialog) window.scrollBy(0, dy * 200)
         return
       }
-      next.focus()
+      focusQuietly(next)
       if (barOf(next)) {
         if (dy < 0) window.scrollTo(0, 0)
         return

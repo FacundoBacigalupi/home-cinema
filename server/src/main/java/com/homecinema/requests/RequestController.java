@@ -30,9 +30,12 @@ public class RequestController {
     private final MetadataProvider metadataProvider;
     private final MediaFileRepository mediaFileRepo;
 
-    public RequestController(RequestRepository requestRepo, TitleRepository titleRepo,
+    private final RequestNotifier notifier;
+
+    public RequestController(RequestNotifier notifier, RequestRepository requestRepo, TitleRepository titleRepo,
                              CurrentProfile profiles, CatalogService catalogService,
                              MetadataProvider metadataProvider, MediaFileRepository mediaFileRepo) {
+        this.notifier = notifier;
         this.mediaFileRepo = mediaFileRepo;
         this.requestRepo = requestRepo;
         this.titleRepo = titleRepo;
@@ -73,6 +76,8 @@ public class RequestController {
         req.setTitle(title);
         req.setNote(body.getNote());
         requestRepo.save(req);
+        // The TV app may have sent the notice itself while the server was off.
+        if (!body.isNotified()) notifier.requested(title.getTitle(), title.getType() == Title.Type.SERIES);
 
         if (title.getStatus() != Title.Status.AVAILABLE) {
             title.setStatus(Title.Status.REQUESTED);
@@ -157,5 +162,6 @@ public class RequestController {
         private String type;
         private String title;
         private String note;
+        private boolean notified;
     }
 }

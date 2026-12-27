@@ -23,6 +23,12 @@ public class TmdbMetadataProvider implements MetadataProvider {
     private final SettingsService settingsService;
     private final ObjectMapper mapper;
 
+    private record Cached(JsonNode node, long expires) {}
+
+    private static final long KEEP_MILLIS = 30 * 60 * 1000;
+    private static final int MAX_CACHED = 500;
+    private final Map<String, Cached> cache = new java.util.concurrent.ConcurrentHashMap<>();
+
     public TmdbMetadataProvider(AppProperties props, SettingsService settingsService, ObjectMapper mapper) {
         this.props = props;
         this.settingsService = settingsService;
@@ -227,8 +233,13 @@ public class TmdbMetadataProvider implements MetadataProvider {
 
     private JsonNode get(String path, String query) throws Exception {
         String url = TMDB_BASE + path + "?api_key=" + getApiKey() + "&" + query;
+        Cached kept = cache.get(path + "?" + query);
+        if (kept != null && kept.expires() > System.currentTimeMillis()) return kept.node();
         String body = webClient.get().uri(url).retrieve().bodyToMono(String.class).block();
-        return mapper.readTree(body);
+        JsonNode node = mapper.readTree(body);
+        if (cache.size() >= MAX_CACHED) cache.clear();
+        cache.put(path + "?" + query, new Cached(node, System.currentTimeMillis() + KEEP_MILLIS));
+        return node;
     }
 
     private String getApiKey() {

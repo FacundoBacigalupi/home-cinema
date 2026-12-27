@@ -35,7 +35,7 @@ Copy-Item $web "$build\assets\web" -Recurse
 
 Invoke-Tool "$tools\aapt2.exe" compile --dir "$PSScriptRoot\res" -o "$build\res.zip"
 Invoke-Tool "$tools\aapt2.exe" link -I $android --manifest "$PSScriptRoot\AndroidManifest.xml" `
-    --min-sdk-version 23 --target-sdk-version 34 --version-code 7 --version-name 1.6.0 `
+    --min-sdk-version 23 --target-sdk-version 34 --version-code 8 --version-name 1.7.0 `
     -o "$build\unsigned.apk" "$build\res.zip"
 
 $sources = Get-ChildItem "$PSScriptRoot\src" -Recurse -Filter *.java | Select-Object -ExpandProperty FullName

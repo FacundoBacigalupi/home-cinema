@@ -217,7 +217,6 @@ public class CatalogService {
             if (batch == null || batch.isEmpty()) break;
             batch.stream()
                 .map(this::externalToCard)
-                .filter(card -> !"REQUESTED".equals(card.get("status")))
                 .forEach(result::add);
             if (page > 3) break; // max 3 pages to avoid too many API calls
         }
@@ -232,7 +231,6 @@ public class CatalogService {
             if (batch == null || batch.isEmpty()) break;
             batch.stream()
                 .map(this::externalToCard)
-                .filter(card -> !"REQUESTED".equals(card.get("status")))
                 .forEach(result::add);
             if (page > 3) break;
         }
@@ -241,10 +239,16 @@ public class CatalogService {
 
     public List<Map<String, Object>> getDiscoverSuggestions(String lang, int limit, String mediaType) {
         if (!metadataProvider.isAvailable()) return List.of();
-        int page = java.util.concurrent.ThreadLocalRandom.current().nextInt(5, 100);
+        List<String> types = "movie".equals(mediaType) || "tv".equals(mediaType)
+                ? List.of(mediaType) : List.of("movie", "tv");
+        // Each page holds 20. TMDb has far fewer pages of well rated series than of movies.
+        int pages = (int) Math.ceil(limit / (20.0 * types.size()));
         List<TitleMetadata> all = new ArrayList<>();
-        if (!"tv".equals(mediaType))     all.addAll(metadataProvider.getDiscover("movie", lang, page));
-        if (!"movie".equals(mediaType))  all.addAll(metadataProvider.getDiscover("tv",    lang, page));
+        for (String type : types) {
+            int last = "movie".equals(type) ? 200 : 55;
+            java.util.concurrent.ThreadLocalRandom.current().ints(1, last + 1).distinct().limit(pages)
+                    .forEach(page -> all.addAll(metadataProvider.getDiscover(type, lang, page)));
+        }
         java.util.Collections.shuffle(all);
         List<Map<String, Object>> result = new ArrayList<>();
         all.stream().limit(limit).map(this::externalToCard).forEach(result::add);

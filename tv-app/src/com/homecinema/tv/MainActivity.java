@@ -317,6 +317,16 @@ public class MainActivity extends Activity {
         root.addView(web, fill());
         web.loadUrl(address);
         web.requestFocus();
+        keepCopy(address, attempt);
+    }
+
+    /** Requests made while browsing must be in the copy before the server is turned off. */
+    private void keepCopy(final String address, final int current) {
+        handler.postDelayed(() -> {
+            if (current != attempt || isDestroyed()) return;
+            new Thread(() -> offline.sync(address)).start();
+            keepCopy(address, current);
+        }, 30000);
     }
 
     private void showSetup(String problem) {
@@ -396,14 +406,13 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (fullscreen != null) leaveFullscreen();
-        else if (showingCatalog && web != null) {
-            web.evaluateJavascript("offlineBack()", closed -> {
+        else if (web != null) {
+            web.evaluateJavascript("window.offlineBack && window.offlineBack()", closed -> {
                 if ("true".equals(closed) || web == null) return;
                 if (web.canGoBack()) web.goBack();
                 else finish();
             });
         }
-        else if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
 

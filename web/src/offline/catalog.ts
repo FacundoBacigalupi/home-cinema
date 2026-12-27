@@ -146,7 +146,7 @@ export function offlineCatalog(bridge: Bridge): AxiosAdapter {
     await Promise.all(rows.map(async ([name, [kind, path, params]]) => {
       try {
         const cards = await list(kind, path, { language: lang, ...params })
-        data[name] = cards.filter(c => c.status !== 'REQUESTED').slice(0, limit)
+        data[name] = cards.slice(0, limit)
       } catch {
         failures++
         data[name] = []
@@ -169,12 +169,18 @@ export function offlineCatalog(bridge: Bridge): AxiosAdapter {
   }
 
   const discover = async (lang: string, limit: number, mediaType: string) => {
-    const params = {
-      language: lang, sort_by: 'vote_count.desc', 'vote_count.gte': 500, 'vote_average.gte': 6.5,
-      page: 5 + Math.floor(Math.random() * 95),
-    }
     const kinds: Kind[] = mediaType === 'movie' || mediaType === 'tv' ? [mediaType] : ['movie', 'tv']
-    const found = await Promise.all(kinds.map(kind => list(kind, `/discover/${kind}`, params)))
+    const pages = Math.ceil(limit / (20 * kinds.length))
+    const calls: Promise<TitleCard[]>[] = []
+    kinds.forEach(kind => {
+      for (let i = 0; i < pages; i++) {
+        calls.push(list(kind, `/discover/${kind}`, {
+          language: lang, sort_by: 'vote_count.desc', 'vote_count.gte': 500, 'vote_average.gte': 6.5,
+          page: 1 + Math.floor(Math.random() * (kind === 'movie' ? 200 : 55)),
+        }))
+      }
+    })
+    const found = await Promise.all(calls)
     return found.reduce((all, some) => all.concat(some), [] as TitleCard[])
       .sort(() => Math.random() - 0.5)
       .slice(0, limit)

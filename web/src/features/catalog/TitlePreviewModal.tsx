@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { requestsApi } from '../../api/requestsApi'
@@ -22,6 +22,16 @@ export default function TitlePreviewModal({ title, onClose, onRequestSuccess }: 
   const [requested, setRequested] = useState(title.status === 'REQUESTED')
   const [error, setError] = useState('')
 
+  // The remote starts on what the dialog is for, so OK twice requests a title.
+  const primary = useRef<HTMLButtonElement>(null)
+  const close = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null
+    // With nothing to do, OK closes it again.
+    ;(primary.current || close.current)?.focus()
+    return () => { if (opener && document.contains(opener)) opener.focus() }
+  }, [])
+
   // Close on Escape
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -43,16 +53,19 @@ export default function TitlePreviewModal({ title, onClose, onRequestSuccess }: 
   }
 
   const handleRequest = async () => {
+    if (requesting || requested) return
     setRequesting(true)
     setError('')
     try {
       await requestsApi.createRequest(title.externalId, title.type, title.title, '')
       setRequested(true)
       onRequestSuccess?.()
+      onClose()
     } catch (e: any) {
       const msg = e.response?.data?.message
       if (msg?.includes('already')) {
         setRequested(true)
+        onClose()
       } else {
         setError(msg || t('error.generic'))
       }
@@ -89,6 +102,8 @@ export default function TitlePreviewModal({ title, onClose, onRequestSuccess }: 
 
           {/* Close button */}
           <button
+            ref={close}
+            aria-label={t('action.close')}
             onClick={onClose}
             className="absolute top-3 right-3 bg-black/60 hover:bg-black text-white rounded-full w-8 h-8 flex items-center justify-center text-lg leading-none transition"
           >
@@ -132,6 +147,7 @@ export default function TitlePreviewModal({ title, onClose, onRequestSuccess }: 
 
             {title.status === 'AVAILABLE' && !offline && (
               <button
+                ref={primary}
                 onClick={handlePlay}
                 className="flex items-center gap-2 bg-white text-black font-bold px-5 py-2.5 rounded-lg hover:bg-gray-200 transition text-sm"
               >
@@ -144,9 +160,10 @@ export default function TitlePreviewModal({ title, onClose, onRequestSuccess }: 
 
             {(title.status === 'NOT_AVAILABLE') && (
               <button
+                ref={primary}
                 onClick={handleRequest}
-                disabled={requesting || requested}
-                className="flex items-center gap-2 bg-cinema-accent hover:bg-cinema-accent-hover disabled:opacity-60 text-white font-bold px-5 py-2.5 rounded-lg transition text-sm"
+                aria-disabled={requesting || requested}
+                className="flex items-center gap-2 bg-cinema-accent hover:bg-cinema-accent-hover aria-disabled:opacity-60 text-white font-bold px-5 py-2.5 rounded-lg transition text-sm"
               >
                 {requested ? '✓ ' + t('status.requested') : requesting ? t('common.loading') : '+ ' + t('action.request')}
               </button>

@@ -4,6 +4,7 @@ import { settingsApi } from '../../api/settingsApi'
 import { authApi } from '../../api/authApi'
 import { changeLanguage } from '../../i18n'
 import ServersSection from './ServersSection'
+import NotificationsSection from './NotificationsSection'
 
 export default function SettingsPage() {
   const { t, i18n } = useTranslation()
@@ -104,6 +105,9 @@ export default function SettingsPage() {
             onSave={handleSave}
           />
         </section>
+
+        <NotificationsSection topic={settings['notifications.ntfyTopic'] || ''}
+          onSave={topic => handleSave({ 'notifications.ntfyTopic': topic })} />
 
         {/* Online subtitles */}
         <section className="bg-cinema-surface rounded-2xl p-6 mb-4">

@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { catalogApi, type TitleCard } from '../../api/catalogApi'
 import PosterCard from '../../components/PosterCard'
 import TitlePreviewModal from './TitlePreviewModal'
+import { focusQuietly } from '../../tv/remoteKeyboard'
 
 export default function SearchPage() {
   const { t, i18n } = useTranslation()
@@ -16,8 +17,28 @@ export default function SearchPage() {
   const [previewTitle, setPreviewTitle] = useState<TitleCard | null>(null)
   const lang = i18n.language === 'es' ? 'es-ES' : 'en-US'
 
+  // "Surprise me" keeps what it has drawn; the filter only chooses what is shown, and more is
+  // fetched as the end of the list comes near.
+  const [random, setRandom] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  const end = useRef<HTMLDivElement>(null)
+  /** The kind being fetched, so that changing the filter does not wait for the previous one. */
+  const fetching = useRef('')
+  const round = useRef(0)
+
+  const shown = random && type !== 'all'
+    ? results.filter(r => r.type === (type === 'movie' ? 'MOVIE' : 'SERIES'))
+    : results
+
+  useEffect(() => {
+    if (input.current) {
+      if (document.documentElement.classList.contains('remote')) focusQuietly(input.current)
+      else input.current.focus()
+    }
+  }, [])
+
   const search = useCallback(async (q: string) => {
-    if (!q.trim()) { setResults([]); return }
+    if (!q.trim()) return
     setLoading(true)
     try {
       const res = await catalogApi.search(q, type, lang)
@@ -29,19 +50,53 @@ export default function SearchPage() {
     }
   }, [type, lang])
 
-  const handleRandom = async () => {
+  const more = useCallback(async () => {
+    if (fetching.current === type) return
+    fetching.current = type
     setRandomLoading(true)
+    const started = round.current
+    try {
+      const res = await catalogApi.discover(lang, 60, type)
+      if (started !== round.current) return
+      setResults(current => {
+        const known = new Set(current.map(r => `${r.type}:${r.externalId}`))
+        return current.concat((res.data || []).filter(r => !known.has(`${r.type}:${r.externalId}`)))
+      })
+    } catch {
+      // The next scroll or press tries again.
+    } finally {
+      if (fetching.current === type) {
+        fetching.current = ''
+        setRandomLoading(false)
+      }
+    }
+  }, [type, lang])
+
+  const handleRandom = () => {
+    round.current++
+    fetching.current = ''
+    setRandom(true)
+    setResults([])
     setQuery('')
     setSearchParams({})
-    try {
-      const res = await catalogApi.discover(lang, 50, type)
-      setResults(res.data || [])
-    } catch {
-      setResults([])
-    } finally {
-      setRandomLoading(false)
-    }
+    more()
   }
+
+  useEffect(() => {
+    const el = end.current
+    if (!random || !el || !window.IntersectionObserver) return
+    // Made again after each batch: an end that is still in sight must ask for the next one.
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) more()
+    }, { rootMargin: '800px 0px' })
+    if (shown.length > 0) observer.observe(el)
+    return () => observer.disconnect()
+  }, [random, shown.length, more])
+
+  // After a change of filter there may be nothing of that kind yet.
+  useEffect(() => {
+    if (random && results.length > 0 && shown.length === 0) more()
+  }, [random, results.length, shown.length, more])
 
   useEffect(() => {
     const timer = setTimeout(() => { search(query) }, 400)
@@ -49,7 +104,10 @@ export default function SearchPage() {
   }, [query, search])
 
   const handleQueryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    round.current++
     setQuery(e.target.value)
+    setRandom(false)
+    if (!e.target.value.trim()) setResults([])
     setSearchParams(e.target.value ? { q: e.target.value } : {})
   }
 
@@ -62,7 +120,7 @@ export default function SearchPage() {
             type="text"
             value={query}
             onChange={handleQueryChange}
-            autoFocus
+            ref={input}
             placeholder={t('search.placeholder')}
             className="w-full bg-cinema-surface border border-cinema-border text-white text-lg rounded-xl px-5 py-4 pl-12 focus:outline-none focus:ring-2 focus:ring-cinema-accent"
           />
@@ -75,7 +133,7 @@ export default function SearchPage() {
         </div>
         <button
           onClick={handleRandom}
-          disabled={randomLoading}
+          data-down="#results [data-focusable]"
           title={t('search.random')}
           className="flex items-center gap-2 bg-cinema-surface border border-cinema-border text-cinema-muted hover:text-white hover:border-white disabled:opacity-50 px-5 rounded-xl transition font-medium text-sm flex-shrink-0"
         >
@@ -103,16 +161,21 @@ export default function SearchPage() {
         <p className="text-center text-cinema-muted py-12">{t('search.noResults', { query })}</p>
       )}
 
-      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-4">
-        {results.map((r, i) => (
+      <div id="results" className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-4">
+        {shown.map(r => (
           <PosterCard
-            key={r.id ?? `${r.externalId}_${i}`}
+            key={`${r.type}_${r.externalId}`}
             title={r}
             onPreview={setPreviewTitle}
             className="!w-full"
           />
         ))}
       </div>
+
+      <div ref={end} className="h-px" />
+      {randomLoading && (
+        <div className="w-8 h-8 mx-auto my-6 border-2 border-cinema-accent border-t-transparent rounded-full animate-spin" />
+      )}
 
       {!query && results.length === 0 && !randomLoading && (
         <div className="text-center py-20 text-cinema-muted">
@@ -133,7 +196,12 @@ export default function SearchPage() {
         <TitlePreviewModal
           title={previewTitle}
           onClose={() => setPreviewTitle(null)}
-          onRequestSuccess={() => setPreviewTitle(null)}
+          onRequestSuccess={() => {
+            const asked = previewTitle.externalId
+            setResults(current => current.map(r => r.externalId === asked && r.type === previewTitle.type
+              ? { ...r, status: 'REQUESTED' } : r))
+            setPreviewTitle(null)
+          }}
         />
       )}
     </div>

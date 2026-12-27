@@ -329,5 +329,12 @@
     "retry": "Retry",
     "address": "Server address",
     "play": "You can play it once the connection is back."
+  },
+  "notifications": {
+    "title": "Request notifications",
+    "info": "Get a notice each time something is requested. The title name is sent to ntfy.sh, a free external service.",
+    "enable": "Turn on",
+    "disable": "Turn off",
+    "how": "To receive them, install the ntfy app on your phone and subscribe to this topic, or open the link on your computer. Keep it to yourself: whoever has it can read the notices."
   }
 }
