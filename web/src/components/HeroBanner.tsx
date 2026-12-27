@@ -2,6 +2,7 @@ import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { TitleCard } from '../api/catalogApi'
+import { offline } from '../offline/bridge'
 
 const TMDB_BACKDROP = '/posters/tmdb/w1280'
 
@@ -59,7 +60,7 @@ export default function HeroBanner({ title, onRequest }: Props) {
           )}
           <div className="flex gap-3 flex-wrap">
             {title.status === 'AVAILABLE' ? (
-              <button
+              !offline && <button
                 onClick={handlePlay}
                 data-focusable="true"
                 className="flex items-center gap-2 bg-white text-black font-bold px-6 py-3 rounded-lg hover:bg-gray-200 transition focus:outline-none focus:ring-2 focus:ring-white"

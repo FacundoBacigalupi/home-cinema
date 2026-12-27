@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { libraryApi } from '../../api/libraryApi'
 import PosterCard from '../../components/PosterCard'
+import { offline } from '../../offline/bridge'
 import TitlePreviewModal from '../catalog/TitlePreviewModal'
 import type { TitleCard } from '../../api/catalogApi'
 
@@ -44,7 +45,7 @@ export default function LibraryPage() {
     <div className="min-h-screen bg-cinema-bg px-6 md:px-10 pt-8 pb-20">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-white">{t('library.title')}</h1>
-        <button
+        {!offline && <button
           onClick={handleRescan}
           disabled={scanning}
           className="flex items-center gap-2 bg-cinema-surface border border-cinema-border text-cinema-muted px-4 py-2 rounded-lg text-sm hover:text-white hover:border-white transition disabled:opacity-50"
@@ -53,7 +54,7 @@ export default function LibraryPage() {
             <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
           {scanning ? t('admin.scanning') : t('action.rescan')}
-        </button>
+        </button>}
       </div>
 
       {/* Type filter */}

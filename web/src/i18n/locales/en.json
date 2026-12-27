@@ -321,5 +321,13 @@
     "buy": "Buy",
     "open": "Open the links",
     "source": "Streaming data by JustWatch, through TMDb."
+  },
+  "offline": {
+    "badge": "No connection to the server",
+    "back": "Server available · Connect",
+    "needsServer": "This section comes back once the server is reachable.",
+    "retry": "Retry",
+    "address": "Server address",
+    "play": "You can play it once the connection is back."
   }
 }

@@ -8,8 +8,20 @@ HomeCinema is a personal media server that runs on your home network. It lets yo
 2. **Add your media** — copy (or move) your video files into the folders inside:
    - `media\movies\` — movies (e.g. `The Matrix (1999).mkv`)
    - `media\series\` — TV shows (e.g. `Breaking Bad\S01E01.mkv`)
-3. **Run** `HomeCinema.bat` (double-click).
-   - A browser window opens automatically at `http://localhost:8090`.
+3. **Run** `Install.bat` (double-click), once. HomeCinema then starts by itself when you sign in to Windows, and **HomeCinema Admin** appears on the desktop.
+   - If Windows asks about the firewall, allow Java, or other devices will not reach it.
+   - To run it only once instead, use `HomeCinema.bat`.
+
+Nothing else needs to be installed: the ZIP brings its own Java.
+
+## Adding videos from another computer
+
+On the other computer, open `http://<server address>:8090/admin`, choose **Movie** or **Series** and upload the files. They can be played as soon as the upload ends. Keep the page open meanwhile: an upload that is cut off starts over.
+
+- **Same Wi-Fi:** use the server's address on the network (such as `192.168.1.50`).
+- **Another place:** install [Tailscale](https://tailscale.com) on both computers with the same account and use the server's Tailscale address. Nothing has to be done at the server while you upload.
+
+Set the server computer to never sleep while plugged in (Windows Settings → System → Power).
 
 ## Accessing from other devices
 
@@ -21,9 +33,9 @@ On the TV, install the **Downloader** app and open `http://<computer address>:80
 
 The first time, type the server address. To change it later, **hold Back** for a second (or press Menu). Addresses that have worked are offered as buttons.
 
-### With the computer off
+### Without a connection to the server
 
-The app still shows the catalog and where to watch each title, if it has connected at least once since the TMDb key was set. **Request** saves the title on the TV and sends it the next time the app finds the computer: while the catalog is open, or when you open the app again.
+The app looks the same and shows **No connection to the server** below the top bar, if it has connected at least once since the TMDb key was set. You can browse and search the catalog, see where to watch each title and your library, and **Request** titles; requests are sent the next time the app finds the server. Watching your own files, settings and administration come back with the connection, and the sign turns into a **Connect** button.
 
 ## Watching away from home (optional)
 

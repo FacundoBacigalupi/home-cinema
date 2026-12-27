@@ -6,7 +6,8 @@
 .DESCRIPTION
     Builds the Spring Boot fat-JAR (which includes the compiled React app),
     then assembles a portable ZIP containing the JAR, FFmpeg binaries,
-    a launcher script, and default config.
+    a Java runtime, launcher scripts, default config and the TV app if it was built.
+    The computer that runs it needs nothing installed.
 
 .PARAMETER SkipFrontend
     Skip the Maven frontend build (useful when web/dist is already up to date).
@@ -14,6 +15,10 @@
 .PARAMETER FfmpegDir
     Path to a directory containing ffmpeg.exe and ffprobe.exe.
     Defaults to .\tools\ffmpeg  (you must supply these binaries yourself).
+
+.PARAMETER JreDir
+    Java 21+ runtime to put inside the package, such as an Eclipse Temurin JRE.
+    Defaults to JAVA_HOME.
 
 .PARAMETER OutputDir
     Where to write the distribution ZIP. Defaults to .\dist.
@@ -24,6 +29,7 @@
 param(
     [switch]$SkipFrontend,
     [string]$FfmpegDir  = "$PSScriptRoot\..\server\tools\ffmpeg\bin",
+    [string]$JreDir     = $env:JAVA_HOME,
     [string]$OutputDir  = "$PSScriptRoot\..\dist"
 )
 
@@ -44,17 +50,20 @@ function Err ([string]$msg) { Write-Host "    ERROR: $msg" -ForegroundColor Red;
 Step "Checking prerequisites"
 
 if (-not (Get-Command mvn -ErrorAction SilentlyContinue)) {
-    Err "Maven (mvn) not found on PATH. Install JDK 25 + Maven 3.9+."
+    Err "Maven (mvn) not found on PATH. Install JDK 21 + Maven 3.9+."
 }
 $javaOutput = (cmd /c "java -version 2>&1") -join ' '
 $javaVer = [int]([regex]::Match($javaOutput, '"(\d+)').Groups[1].Value)
-if ($javaVer -lt 25) { Err "Java 25+ required (found $javaVer)." }
+if ($javaVer -lt 21) { Err "Java 21+ required (found $javaVer)." }
 
 $ffmpeg  = Join-Path $FfmpegDir "ffmpeg.exe"
 $ffprobe = Join-Path $FfmpegDir "ffprobe.exe"
 if (-not (Test-Path $ffmpeg))  { Err "ffmpeg.exe not found at $ffmpeg" }
 if (-not (Test-Path $ffprobe)) { Err "ffprobe.exe not found at $ffprobe" }
-Ok "Java $javaVer, Maven, FFmpeg all present."
+if (-not $JreDir -or -not (Test-Path (Join-Path $JreDir "bin\javaw.exe"))) {
+    Err "No Java runtime with bin\javaw.exe to package. Pass -JreDir <folder>."
+}
+Ok "Java $javaVer, Maven, FFmpeg and the runtime to package are present."
 
 # ── 2. Maven build ───────────────────────────────────────────────────────────
 Step "Building Spring Boot fat-JAR (Maven)"
@@ -88,6 +97,12 @@ New-Item -ItemType Directory -Force $binDir | Out-Null
 Copy-Item $ffmpeg  (Join-Path $binDir "ffmpeg.exe")
 Copy-Item $ffprobe (Join-Path $binDir "ffprobe.exe")
 
+# Java runtime, with its licence files
+Copy-Item $JreDir (Join-Path $staging "jre") -Recurse
+
+# TV app, offered by the server at /tv.apk
+$apk = Join-Path $serverDir "data\tv.apk"
+
 # Default application.yaml (points ffmpeg paths to .\bin\)
 $configDir = Join-Path $staging "config"
 New-Item -ItemType Directory -Force $configDir | Out-Null
@@ -115,12 +130,15 @@ foreach ($d in @('media\movies','media\series','media\music','data','cache\hls',
     New-Item -ItemType File -Force (Join-Path $dir ".gitkeep") | Out-Null
 }
 
+if (Test-Path $apk) { Copy-Item $apk (Join-Path $staging "data\tv.apk") }
+
 # Launcher script
 @"
 @echo off
 title HomeCinema
 echo Starting HomeCinema...
-java -jar home-cinema.jar --spring.config.additional-location=file:./config/
+cd /d "%~dp0"
+jre\bin\java.exe -jar home-cinema.jar --spring.config.additional-location=file:./config/
 if errorlevel 1 pause
 "@ | Out-File -Encoding ascii (Join-Path $staging "HomeCinema.bat")
 
@@ -129,9 +147,21 @@ if errorlevel 1 pause
 #Requires -Version 5.1
 `$host.UI.RawUI.WindowTitle = 'HomeCinema'
 Write-Host 'Starting HomeCinema...' -ForegroundColor Cyan
-& java -jar "`$PSScriptRoot\home-cinema.jar" --spring.config.additional-location="file:`$PSScriptRoot/config/"
+Set-Location `$PSScriptRoot
+& "`$PSScriptRoot\jre\bin\java.exe" -jar "`$PSScriptRoot\home-cinema.jar" --spring.config.additional-location="file:`$PSScriptRoot/config/"
 if (`$LASTEXITCODE -ne 0) { Read-Host 'Press Enter to exit' }
 "@ | Out-File -Encoding utf8 (Join-Path $staging "HomeCinema.ps1")
+
+# Install.bat: start with Windows and put the admin shortcut on the desktop
+$scriptDir = Join-Path $staging "scripts"
+New-Item -ItemType Directory -Force $scriptDir | Out-Null
+foreach ($name in 'autostart.ps1', 'open-admin.ps1', 'locate.ps1') { Copy-Item "$PSScriptRoot\$name" $scriptDir }
+Copy-Item (Join-Path $root "web\public\icon.png") $scriptDir
+@"
+@echo off
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\autostart.ps1" -Start
+pause
+"@ | Out-File -Encoding ascii (Join-Path $staging "Install.bat")
 
 Ok "Staging complete: $staging"
 
@@ -151,7 +181,7 @@ Write-Host @"
   Distribution : $zipPath
   Size         : $sizeMb MB
 
-  To run: extract the ZIP, then double-click HomeCinema.bat
-          (or run HomeCinema.ps1 from PowerShell)
+  To install: extract the ZIP, then double-click Install.bat
+          (or HomeCinema.bat to run it just once)
 
 "@ -ForegroundColor Green

@@ -56,42 +56,35 @@ Open `http://localhost:8090` in any browser. No Node.js or npm required at runti
 
 ```powershell
 # FFmpeg binaries must be at server\tools\ffmpeg\bin\ffmpeg.exe and ffprobe.exe
-.\scripts\build-portable.ps1
+.\scripts\build-portable.ps1 -JreDir <Java 21 runtime>
 ```
 
-Output: `dist/HomeCinema-1.0.0.zip` — extract anywhere and run `HomeCinema.bat`. Contains the JAR, FFmpeg binaries, default config, and empty media/data/cache folders.
-
-### Docker
-
-```bash
-docker compose up -d --build
-```
-
-Put your videos in `./media/movies` and `./media/series`, or change the volume in `docker-compose.yml`. The image has not been built or tested yet.
+Output: `dist/HomeCinema-1.0.0.zip` — extract anywhere and run `HomeCinema.bat`. Contains the JAR, a Java runtime, FFmpeg binaries, default config, the TV app if `server/data/tv.apk` exists, and empty media/data/cache folders, so the computer that runs it needs nothing installed.
 
 ## Android TV app
 
-`tv-app/` is a small native app that shows HomeCinema full screen. Build it with the Android SDK (platform and build tools) and a JDK; no Gradle needed:
+`tv-app/` is a small native app that shows HomeCinema full screen. Build it with the Android SDK (platform and build tools) and a JDK; no Gradle needed. The web app is packed inside the APK, so build it first:
 
 ```powershell
+cd web; npm run build; cd ..
 .\tv-app\build.ps1 -Sdk <android-sdk> -Jdk <jdk> -Out server\data\tv.apk
 ```
 
 The app asks for the server address at home and, optionally, a second one for outside (for example a [Tailscale](https://tailscale.com) address), and uses the second only when the first does not answer. Hold Back (or press Menu) to change them; addresses that have worked are offered as buttons.
 
-With the computer off, the app shows its own catalog from TMDb (where to watch included) and keeps the requests made there; they are sent the next time the app reaches the server. It uses the TMDb key copied from the server while it was on.
+While the server does not answer, the app shows the same web interface from the copy inside the APK, marked **No connection to the server**. The catalog and where to watch come straight from TMDb, with the key copied from the server while it was reachable; the library and requests are the last copy taken from it, and new requests are sent the next time it answers. Playback, settings and administration need the server. After changing `web/`, rebuild the APK so both stay the same.
 
 On any device, **Settings → Servers** keeps a list of server addresses and switches between them. The second address and Tailscale are optional: at home the local address is enough.
 
 The server offers `data/tv.apk` at `http://<computer>:8090/tv.apk`, so the TV can install it over Wi-Fi (for example with the Downloader app). Keep the signing key (`homecinema-tv.keystore` in your home folder) to be able to update the app.
-### Start with Windows
+### Start with Windows and the admin shortcut
 
 ```powershell
 .\scripts\autostart.ps1 -Start          # add -Java <javaw.exe> if Java is not on the PATH
 .\scripts\autostart.ps1 -Remove
 ```
 
-It starts the server from `server/target` when you sign in. The first time, allow Java in the Windows firewall prompt, or other devices will not reach it. Stop the server before rebuilding.
+It starts the server from `server/target` when you sign in and puts **HomeCinema Admin** on the desktop: a double click opens the admin page, starting the server first if needed. In the portable ZIP, `Install.bat` does the same. The first time, allow Java in the Windows firewall prompt, or other devices will not reach it. Stop the server before rebuilding.
 
 ## Tests
 

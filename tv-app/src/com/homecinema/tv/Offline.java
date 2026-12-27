@@ -24,6 +24,9 @@ class Offline {
     private static final String LANGUAGE = "language";
     private static final String LIBRARY = "library";
     private static final String PENDING = "pendingRequests";
+    private static final String REQUESTED = "requested";
+    /** The language chosen in the web app, so both look the same. */
+    private static final String WEB_LANGUAGE = "webLanguage";
 
     private final SharedPreferences preferences;
 
@@ -40,12 +43,17 @@ class Offline {
             return new JSONObject()
                     .put("key", preferences.getString(TMDB_KEY, ""))
                     .put("region", preferences.getString(REGION, "UY"))
-                    .put("language", preferences.getString(LANGUAGE, language))
+                    .put("language", preferences.getString(WEB_LANGUAGE, preferences.getString(LANGUAGE, language)))
                     .put("library", new JSONArray(preferences.getString(LIBRARY, "[]")))
+                    .put("requested", new JSONArray(preferences.getString(REQUESTED, "[]")))
                     .toString();
         } catch (JSONException e) {
-            return "{\"key\":\"\",\"region\":\"UY\",\"language\":\"es-ES\",\"library\":[]}";
+            return "{\"key\":\"\",\"region\":\"UY\",\"language\":\"es-ES\",\"library\":[],\"requested\":[]}";
         }
+    }
+
+    void webLanguage(String language) {
+        preferences.edit().putString(WEB_LANGUAGE, language).apply();
     }
 
     synchronized String pending() {
@@ -106,13 +114,9 @@ class Offline {
             String language = settings.optString("ui.defaultLanguage");
             if (!language.isEmpty()) editor.putString(LANGUAGE, language.startsWith("es") ? "es-ES" : "en-US");
 
-            JSONArray titles = new JSONArray(get(server + "/api/v1/library/titles?size=500"));
-            JSONArray owned = new JSONArray();
-            for (int i = 0; i < titles.length(); i++) {
-                JSONObject title = titles.getJSONObject(i);
-                owned.put(title.getString("type") + ":" + title.optString("externalId"));
-            }
-            editor.putString(LIBRARY, owned.toString()).apply();
+            editor.putString(LIBRARY, new JSONArray(get(server + "/api/v1/library/titles?size=500")).toString());
+            editor.putString(REQUESTED, new JSONArray(get(server + "/api/v1/catalog/requested")).toString());
+            editor.apply();
         } catch (IOException | JSONException ignored) {
             // The server went away: it is tried again the next time it answers.
         }

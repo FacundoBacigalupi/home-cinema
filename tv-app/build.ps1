@@ -27,10 +27,16 @@ $build = "$PSScriptRoot\build"
 if (Test-Path $build) { Remove-Item $build -Recurse -Force }
 New-Item -ItemType Directory -Force "$build\classes", "$build\dex" | Out-Null
 
+# The web app travels inside the APK, to be shown while the server does not answer.
+$web = "$PSScriptRoot\..\web\dist"
+if (-not (Test-Path "$web\index.html")) { throw "Build the web app first: cd web; npm run build" }
+New-Item -ItemType Directory -Force "$build\assets" | Out-Null
+Copy-Item $web "$build\assets\web" -Recurse
+
 Invoke-Tool "$tools\aapt2.exe" compile --dir "$PSScriptRoot\res" -o "$build\res.zip"
 Invoke-Tool "$tools\aapt2.exe" link -I $android --manifest "$PSScriptRoot\AndroidManifest.xml" `
-    --min-sdk-version 23 --target-sdk-version 34 --version-code 5 --version-name 1.4.0 `
-    -A "$PSScriptRoot\assets" -o "$build\unsigned.apk" "$build\res.zip"
+    --min-sdk-version 23 --target-sdk-version 34 --version-code 7 --version-name 1.6.0 `
+    -o "$build\unsigned.apk" "$build\res.zip"
 
 $sources = Get-ChildItem "$PSScriptRoot\src" -Recurse -Filter *.java | Select-Object -ExpandProperty FullName
 Invoke-Tool "$Jdk\bin\javac.exe" -nowarn -source 8 -target 8 -encoding UTF-8 -classpath $android -d "$build\classes" $sources
@@ -38,6 +44,8 @@ $classes = Get-ChildItem "$build\classes" -Recurse -Filter *.class | Select-Obje
 Invoke-Tool "$tools\d8.bat" --min-api 23 --lib $android --output "$build\dex" $classes
 
 Invoke-Tool "$Jdk\bin\jar.exe" -uf "$build\unsigned.apk" -C "$build\dex" classes.dex
+# Added with jar because aapt2 on Windows writes nested asset paths with backslashes, which Android cannot open.
+Invoke-Tool "$Jdk\bin\jar.exe" -uf "$build\unsigned.apk" -C "$build" assets
 Invoke-Tool "$tools\zipalign.exe" -f 4 "$build\unsigned.apk" "$build\aligned.apk"
 
 if (-not (Test-Path $Keystore)) {

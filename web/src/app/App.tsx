@@ -11,6 +11,8 @@ import RequestsPage from '../features/requests/RequestsPage'
 import SettingsPage from '../features/settings/SettingsPage'
 import AdminDashboard from '../features/admin/AdminDashboard'
 import ProfilesPage from '../features/profiles/ProfilesPage'
+import { offline } from '../offline/bridge'
+import { NeedsServer } from '../offline/OfflineStatus'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -30,9 +32,9 @@ function AppRoutes() {
             <Route path="/title/:id" element={<TitleDetailPage />} />
             <Route path="/library" element={<LibraryPage />} />
             <Route path="/requests" element={<RequestsPage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/admin" element={<AdminDashboard />} />
-            <Route path="/profiles" element={<ProfilesPage />} />
+            <Route path="/settings" element={offline ? <NeedsServer /> : <SettingsPage />} />
+            <Route path="/admin" element={offline ? <NeedsServer /> : <AdminDashboard />} />
+            <Route path="/profiles" element={offline ? <NeedsServer /> : <ProfilesPage />} />
           </Routes>
         </Layout>
       } />

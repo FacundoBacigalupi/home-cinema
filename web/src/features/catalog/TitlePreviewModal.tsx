@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { requestsApi } from '../../api/requestsApi'
 import type { TitleCard } from '../../api/catalogApi'
 import WhereToWatch from '../../components/WhereToWatch'
+import { offline } from '../../offline/bridge'
 
 const TMDB_BACKDROP = '/posters/tmdb/w780'
 const TMDB_POSTER   = '/posters/tmdb/w342'
@@ -125,7 +126,11 @@ export default function TitlePreviewModal({ title, onClose, onRequestSuccess }: 
 
           {/* Actions */}
           <div className="flex gap-3">
-            {title.status === 'AVAILABLE' && (
+            {title.status === 'AVAILABLE' && offline && (
+              <p className="text-cinema-muted text-sm py-2">{t('offline.play')}</p>
+            )}
+
+            {title.status === 'AVAILABLE' && !offline && (
               <button
                 onClick={handlePlay}
                 className="flex items-center gap-2 bg-white text-black font-bold px-5 py-2.5 rounded-lg hover:bg-gray-200 transition text-sm"

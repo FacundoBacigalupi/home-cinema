@@ -1,6 +1,7 @@
 <#
-  Starts HomeCinema when you sign in to Windows, without a window.
-  Build the JAR first (cd server; mvn package). Run again with -Remove to undo.
+  Installs HomeCinema for this Windows user: it starts when you sign in, without a window,
+  and a desktop shortcut opens its admin page. Run again with -Remove to undo.
+  In the repository, build the JAR first (cd server; mvn package).
 #>
 param(
     [string]$Java,
@@ -8,29 +9,55 @@ param(
     [switch]$Start
 )
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot\locate.ps1"
 
-$shortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'HomeCinema.lnk'
+$startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'HomeCinema.lnk'
+$desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'HomeCinema Admin.lnk'
 if ($Remove) {
-    if (Test-Path $shortcut) { Remove-Item $shortcut }
+    foreach ($shortcut in $startup, $desktop) { if (Test-Path $shortcut) { Remove-Item $shortcut } }
     Write-Host 'HomeCinema will no longer start with Windows.'
     return
 }
 
-$server = Join-Path (Split-Path $PSScriptRoot -Parent) 'server'
-$jar = Get-ChildItem (Join-Path $server 'target\homecinema-server-*.jar') -ErrorAction SilentlyContinue | Select-Object -First 1
-if (-not $jar) { throw "No JAR in $server\target. Build it first: cd server; mvn package" }
+$server = Find-HomeCinema
+$Java = Find-Java $Java
+$shell = New-Object -ComObject WScript.Shell
 
-if (-not $Java) {
-    if ($env:JAVA_HOME) { $Java = Join-Path $env:JAVA_HOME 'bin\javaw.exe' }
-    else { $Java = (Get-Command javaw -ErrorAction SilentlyContinue).Source }
-}
-if (-not $Java -or -not (Test-Path $Java)) { throw 'Java was not found. Pass -Java <path to javaw.exe>.' }
-
-$link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
+$link = $shell.CreateShortcut($startup)
 $link.TargetPath = $Java
-$link.Arguments = "-jar `"$($jar.FullName)`""
-$link.WorkingDirectory = $server
+$link.Arguments = "-jar `"$($server.Jar)`""
+$link.WorkingDirectory = $server.Folder
 $link.Description = 'HomeCinema server'
 $link.Save()
-Write-Host "HomeCinema will start when you sign in ($shortcut)."
-if ($Start) { Invoke-Item $shortcut }
+
+# A shortcut needs an .ico file; one that holds the PNG inside is enough.
+$icon = $null
+$png = @("$PSScriptRoot\icon.png", "$PSScriptRoot\..\web\public\icon.png") | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($png) {
+    Add-Type -AssemblyName System.Drawing
+    $source = [System.Drawing.Image]::FromFile((Resolve-Path $png))
+    $small = New-Object System.Drawing.Bitmap $source, 256, 256
+    $data = New-Object System.IO.MemoryStream
+    $small.Save($data, [System.Drawing.Imaging.ImageFormat]::Png)
+    $source.Dispose(); $small.Dispose()
+    $icon = Join-Path $env:LOCALAPPDATA 'HomeCinema\homecinema.ico'
+    $null = New-Item -ItemType Directory -Force (Split-Path $icon)
+    $file = New-Object System.IO.BinaryWriter ([System.IO.File]::Create($icon))
+    # Header and one directory entry: 256x256 (written as 0), 32 bits, then the PNG.
+    $file.Write([byte[]](0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 32, 0))
+    $file.Write([uint32]$data.Length)
+    $file.Write([uint32]22)
+    $file.Write($data.ToArray())
+    $file.Close()
+}
+
+$link = $shell.CreateShortcut($desktop)
+$link.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+$link.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSScriptRoot\open-admin.ps1`" -Java `"$Java`""
+$link.WindowStyle = 7
+$link.Description = 'HomeCinema admin'
+if ($icon) { $link.IconLocation = "$icon,0" }
+$link.Save()
+
+Write-Host "HomeCinema will start when you sign in, and '$([IO.Path]::GetFileNameWithoutExtension($desktop))' is on the desktop."
+if ($Start) { Invoke-Item $startup }

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { catalogApi } from '../../api/catalogApi'
 import RequestModal from './RequestModal'
 import WhereToWatch from '../../components/WhereToWatch'
+import { offline } from '../../offline/bridge'
 import type { TitleCard } from '../../api/catalogApi'
 
 const TMDB_BACKDROP = '/posters/tmdb/w1280'
@@ -117,7 +118,9 @@ export default function TitleDetailPage() {
 
           {/* Actions */}
           <div className="flex gap-3 flex-wrap mb-8">
-            {isAvailable ? (
+            {isAvailable && offline ? (
+              <p className="text-cinema-muted text-sm">{t('offline.play')}</p>
+            ) : isAvailable ? (
               <button
                 onClick={handlePlay}
                 data-focusable="true"
@@ -126,6 +129,8 @@ export default function TitleDetailPage() {
                 <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
                 {t('action.play')}
               </button>
+            ) : title.status === 'REQUESTED' && offline ? (
+              <p className="text-yellow-300 text-sm">⏳ {t('status.requested')}</p>
             ) : (
               <>
                 <button

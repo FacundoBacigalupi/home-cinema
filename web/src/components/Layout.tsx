@@ -3,6 +3,8 @@ import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { useSpatialNavigation } from '../tv/useSpatialNavigation'
+import { offline } from '../offline/bridge'
+import { OfflineBadge } from '../offline/OfflineStatus'
 
 const NAV_ITEMS = [
   { to: '/', label: 'nav.home', icon: HomeIcon },
@@ -76,6 +78,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
         </div>
+        {offline && <div className="absolute top-full right-6 md:right-10 flex"><OfflineBadge /></div>}
       </nav>
 
       {/* Main content */}

@@ -19,6 +19,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -30,9 +31,11 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 
@@ -44,6 +47,8 @@ public class MainActivity extends Activity {
     private static final String OUTSIDE_KEY = "outsideAddress";
     private static final String HISTORY_KEY = "serverHistory";
     private static final String SUGGESTED = "192.168.1.3:8090";
+    /** Where the web app packed in the APK appears to come from. ".invalid" never exists on a network. */
+    private static final String PACKED_HOST = "homecinema.invalid";
 
     private SharedPreferences preferences;
     private FrameLayout root;
@@ -105,18 +110,70 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(10, 10, 15));
         web.getSettings().setJavaScriptEnabled(true);
-        // Only the page packed in the app may run here, since it can call the bridge.
+        web.getSettings().setDomStorageEnabled(true);
+        // Only the web app packed in the APK may run here, since it can call the bridge.
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return true;
             }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                return PACKED_HOST.equals(uri.getHost()) ? packed(uri.getPath()) : null;
+            }
         });
         web.addJavascriptInterface(new Bridge(), "HomeCinema");
         root.addView(web, fill());
-        web.loadUrl("file:///android_asset/offline.html");
+        web.loadUrl("https://" + PACKED_HOST + "/");
         web.requestFocus();
         watchForServer(current);
+    }
+
+    /** A file of the packed web app, or a poster, which the server normally passes on from TMDb. */
+    private WebResourceResponse packed(String path) {
+        if (path.startsWith("/posters/tmdb/")) return poster(path.substring("/posters/tmdb/".length()));
+        if (path.startsWith("/api/")) return missing();
+        InputStream file = asset(path);
+        // Any other address is a screen of the app, which the start page draws.
+        if (file == null) {
+            path = "/index.html";
+            file = asset(path);
+        }
+        if (file == null) return missing();
+        String type = path.endsWith(".js") ? "text/javascript"
+                : path.endsWith(".css") ? "text/css"
+                : path.endsWith(".png") ? "image/png"
+                : path.endsWith(".svg") ? "image/svg+xml"
+                : "text/html";
+        return new WebResourceResponse(type, "UTF-8", file);
+    }
+
+    private InputStream asset(String path) {
+        try {
+            return getAssets().open("web" + path);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static WebResourceResponse poster(String name) {
+        if (!name.matches("w\\d+/[A-Za-z0-9_-]+\\.(jpg|png)")) return missing();
+        try {
+            HttpURLConnection connection = (HttpURLConnection) new URL("https://image.tmdb.org/t/p/" + name).openConnection();
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(15000);
+            return new WebResourceResponse(name.endsWith(".png") ? "image/png" : "image/jpeg", null,
+                    connection.getInputStream());
+        } catch (IOException e) {
+            return missing();
+        }
+    }
+
+    private static WebResourceResponse missing() {
+        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not found",
+                new HashMap<String, String>(), null);
     }
 
     /** While the catalog is open, looks for the server and sends the requests when it answers. */
@@ -137,7 +194,7 @@ public class MainActivity extends Activity {
         }, 20000);
     }
 
-    /** What the offline page can ask of the app. */
+    /** What the packed web app can ask of the app. */
     private class Bridge {
         @JavascriptInterface
         public String config() {
@@ -228,7 +285,12 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (view == web) remember(url);
+                if (view != web) return;
+                remember(url);
+                view.evaluateJavascript("localStorage.getItem('homecinema-lang')", value -> {
+                    String language = value == null ? "" : value.replace("\"", "");
+                    if (language.startsWith("es") || language.startsWith("en")) offline.webLanguage(language);
+                });
             }
 
             @Override
@@ -335,8 +397,10 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (fullscreen != null) leaveFullscreen();
         else if (showingCatalog && web != null) {
-            web.evaluateJavascript("closeDetail()", closed -> {
-                if (!"true".equals(closed)) finish();
+            web.evaluateJavascript("offlineBack()", closed -> {
+                if ("true".equals(closed) || web == null) return;
+                if (web.canGoBack()) web.goBack();
+                else finish();
             });
         }
         else if (web != null && web.canGoBack()) web.goBack();
