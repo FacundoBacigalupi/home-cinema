@@ -58,6 +58,14 @@ public class PlaybackService {
         result.put("next", null);
         if (current.getTitle() != null) {
             result.put("titleId", current.getTitle().getId());
+            result.put("name", current.getTitle().getTitle());
+        } else {
+            result.put("name", new java.io.File(current.getPath()).getName());
+        }
+        if (current.getEpisode() != null) {
+            result.put("season", current.getEpisode().getSeasonNumber());
+            result.put("episode", current.getEpisode().getEpisodeNumber());
+            result.put("episodeTitle", current.getEpisode().getEpisodeTitle());
         }
         if (current.getEpisode() == null || current.getTitle() == null) return result;
         List<MediaFile> episodes = mediaFileRepo.findByTitle(current.getTitle()).stream()
@@ -140,8 +148,13 @@ public class PlaybackService {
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getContinueWatching(int limit) {
         User user = profiles.get();
-        return progressRepo.findContinueWatching(user, PageRequest.of(0, limit))
-                .stream().map(wp -> {
+        // One entry per title: of a series, only the episode watched last.
+        Set<Object> seen = new HashSet<>();
+        return progressRepo.findContinueWatching(user, PageRequest.of(0, limit * 5))
+                .stream().filter(wp -> {
+                    MediaFile file = wp.getMediaFile();
+                    return seen.add(file.getTitle() != null ? file.getTitle().getId() : "file " + file.getId());
+                }).limit(limit).map(wp -> {
                     Map<String, Object> item = new LinkedHashMap<>();
                     MediaFile mf = wp.getMediaFile();
                     item.put("mediaFileId", mf.getId());
@@ -155,6 +168,10 @@ public class PlaybackService {
                         item.put("backdropPath", mf.getTitle().getBackdropPath());
                     } else {
                         item.put("titleName", new java.io.File(mf.getPath()).getName());
+                    }
+                    if (mf.getEpisode() != null) {
+                        item.put("season", mf.getEpisode().getSeasonNumber());
+                        item.put("episode", mf.getEpisode().getEpisodeNumber());
                     }
                     item.put("updatedAt", wp.getUpdatedAt());
                     return item;

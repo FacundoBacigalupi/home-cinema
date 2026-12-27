@@ -79,6 +79,8 @@ Put your videos in `./media/movies` and `./media/series`, or change the volume i
 
 The app asks for the server address at home and, optionally, a second one for outside (for example a [Tailscale](https://tailscale.com) address), and uses the second only when the first does not answer. Hold Back (or press Menu) to change them; addresses that have worked are offered as buttons.
 
+With the computer off, the app shows its own catalog from TMDb (where to watch included) and keeps the requests made there; they are sent the next time the app reaches the server. It uses the TMDb key copied from the server while it was on.
+
 On any device, **Settings → Servers** keeps a list of server addresses and switches between them. The second address and Tailscale are optional: at home the local address is enough.
 
 The server offers `data/tv.apk` at `http://<computer>:8090/tv.apk`, so the TV can install it over Wi-Fi (for example with the Downloader app). Keep the signing key (`homecinema-tv.keystore` in your home folder) to be able to update the app.

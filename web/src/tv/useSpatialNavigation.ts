@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input, select, [tabindex]:not([tabindex="-1"])'
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, [tabindex]:not([tabindex="-1"])'
 const DIRECTIONS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
 }
@@ -10,50 +10,97 @@ const visible = (el: HTMLElement) => {
   return box.width > 0 && box.height > 0 && window.getComputedStyle(el).visibility !== 'hidden'
 }
 
-/** Moves the focus to the nearest control in the direction of the arrow, for TV remotes. */
+/** The bar an element belongs to, or null for the page itself. */
+function barOf(el: Element | null): Element | null {
+  while (el && el.tagName !== 'NAV') el = el.parentElement
+  return el
+}
+
+function nearest(from: HTMLElement, items: HTMLElement[], [dx, dy]: [number, number]) {
+  const box = from.getBoundingClientRect()
+  let best = Infinity
+  let found: HTMLElement | undefined
+  for (const item of items) {
+    if (item === from) continue
+    const to = item.getBoundingClientRect()
+    const x = to.left + to.width / 2 - (box.left + box.width / 2)
+    const y = to.top + to.height / 2 - (box.top + box.height / 2)
+    const ahead = x * dx + y * dy
+    if (ahead <= 1) continue
+    // Left and right stay on the same row.
+    if (dx !== 0 && (to.bottom <= box.top || to.top >= box.bottom)) continue
+    const score = ahead + Math.abs(x * dy + y * dx) * (dy !== 0 ? 0.5 : 2)
+    if (score < best) { best = score; found = item }
+  }
+  return found
+}
+
+/**
+ * Moves the focus with the arrows of a TV remote. The bars and the page are separate areas: left and
+ * right stay inside one, and up or down only leave it when there is nothing else that way.
+ */
 export function useSpatialNavigation() {
   useEffect(() => {
+    // The focus outline is only drawn while the arrows are being used.
+    const pointer = () => document.documentElement.classList.remove('remote')
+
     const handleKey = (e: KeyboardEvent) => {
       const direction = DIRECTIONS[e.key]
       if (!direction || e.defaultPrevented) return
       const active = document.activeElement as HTMLElement | null
       // In a text box, left and right move the cursor.
       if (active?.tagName === 'INPUT' && direction[0] !== 0) return
+      document.documentElement.classList.add('remote')
 
       // With a dialog open, the focus stays inside it.
       const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]')
-      const scope: ParentNode = dialogs.length ? dialogs[dialogs.length - 1] : document
+      const dialog = dialogs.length ? dialogs[dialogs.length - 1] : null
+      const scope: ParentNode = dialog || document
       const items = Array.from(scope.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(visible)
       if (!items.length) return
+      const page = items.filter(item => !barOf(item))
+      const [dx, dy] = direction
 
       let next: HTMLElement | undefined
       if (!active || items.indexOf(active) < 0) {
-        next = items[0]
+        next = page.find(item => item.getBoundingClientRect().bottom > 80) || items[0]
       } else {
-        const from = active.getBoundingClientRect()
-        const [dx, dy] = direction
-        let best = Infinity
-        for (const item of items) {
-          if (item === active) continue
-          const to = item.getBoundingClientRect()
-          const x = to.left + to.width / 2 - (from.left + from.width / 2)
-          const y = to.top + to.height / 2 - (from.top + from.height / 2)
-          const ahead = x * dx + y * dy
-          if (ahead <= 1) continue
-          // Left and right stay on the same row.
-          if (dx !== 0 && (to.bottom <= from.top || to.top >= from.bottom)) continue
-          const score = ahead + Math.abs(x * dy + y * dx) * (dy !== 0 ? 0.5 : 2)
-          if (score < best) { best = score; next = item }
+        const bar = barOf(active)
+        next = nearest(active, items.filter(item => barOf(item) === bar), direction)
+        if (!next && !dialog && dy !== 0) {
+          if (!bar) {
+            // Leaving the page: up to the tab of the current section, down to the bottom bar.
+            const bars = items.filter(item => {
+              const its = barOf(item)
+              return !!its && (its.getBoundingClientRect().top < window.innerHeight / 2) === (dy < 0)
+            })
+            next = bars.find(item => item.getAttribute('aria-current') === 'page') || bars[0]
+          } else {
+            next = nearest(active, page.filter(item => item.getBoundingClientRect().bottom > 80), direction)
+          }
         }
       }
-      if (!next) return
+
       e.preventDefault()
+      if (!next) {
+        // Nothing to focus, but there may still be text to read.
+        if (dy !== 0 && !dialog) window.scrollBy(0, dy * 200)
+        return
+      }
       next.focus()
+      if (barOf(next)) {
+        if (dy < 0) window.scrollTo(0, 0)
+        return
+      }
       next.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       // The top bar covers the first pixels of the page.
-      if (e.key === 'ArrowUp' && next.getBoundingClientRect().top < 80) window.scrollBy(0, -120)
+      if (next.getBoundingClientRect().top < 80) window.scrollBy(0, next.getBoundingClientRect().top - 100)
     }
     window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
+    window.addEventListener('mousedown', pointer)
+    return () => {
+      window.removeEventListener('keydown', handleKey)
+      window.removeEventListener('mousedown', pointer)
+    }
   }, [])
 }

@@ -21,6 +21,10 @@ On the TV, install the **Downloader** app and open `http://<computer address>:80
 
 The first time, type the server address. To change it later, **hold Back** for a second (or press Menu). Addresses that have worked are offered as buttons.
 
+### With the computer off
+
+The app still shows the catalog and where to watch each title, if it has connected at least once since the TMDb key was set. **Request** saves the title on the TV and sends it the next time the app finds the computer: while the catalog is open, or when you open the app again.
+
 ## Watching away from home (optional)
 
 The TV and the computer only need to be on the same network. To reach the computer from somewhere else, install [Tailscale](https://tailscale.com) on the computer and on the device, with the same account, and use the computer's Tailscale address (it starts with `100.`). In the TV app, type it as the address outside the home; it is used only when the home address does not answer.
@@ -61,11 +65,10 @@ The person icon in the top bar lets each viewer keep their own progress and requ
 | Action | Keyboard | On-screen |
 |--------|----------|-----------|
 | Play / Pause | `Space` | ▶/⏸ button |
-| Seek forward 10 s | `→` | Drag progress bar |
-| Seek back 10 s | `←` | Drag progress bar |
-| Volume up/down | `↑` / `↓` | — |
+| Seek 10 s | `←` / `→` while the controls are hidden, or on the progress bar | Drag progress bar |
+| Move between buttons | arrows while the controls are shown | — |
 | Fullscreen | `F` | ⛶ button |
-| Use the buttons with a remote | `Enter` (OK), then arrows; `Escape` to leave | — |
+| Show the controls | `Enter` (OK), `↑` or `↓` | Move the mouse |
 | Back | `Escape` | ← button |
 
 ## Where to watch

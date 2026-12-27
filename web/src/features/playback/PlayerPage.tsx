@@ -67,6 +67,8 @@ export default function PlayerPage() {
   const [autoNextCountdown, setAutoNextCountdown] = useState<number | null>(null)
   const autoNextTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const playButtonRef = useRef<HTMLButtonElement>(null)
+  const seekBarRef = useRef<HTMLInputElement>(null)
+  const backButtonRef = useRef<HTMLButtonElement>(null)
   // A remote has few keys: OK moves into the control bar, where the arrows walk the buttons.
   const browsingControls = useRef(false)
   // The open audio, subtitle or quality menu, and the button that opened it.
@@ -78,10 +80,16 @@ export default function PlayerPage() {
     if (hideControlsTimer.current) clearTimeout(hideControlsTimer.current)
     // The controls stay while a menu is open.
     const hide = () => {
-      if (menuRef.current) hideControlsTimer.current = setTimeout(hide, 3000)
-      else setShowControls(false)
+      if (menuRef.current) { hideControlsTimer.current = setTimeout(hide, 3000); return }
+      setShowControls(false)
+      // Nothing stays focused out of sight.
+      if (browsingControls.current) {
+        browsingControls.current = false
+        ;(document.activeElement as HTMLElement | null)?.blur()
+      }
     }
-    hideControlsTimer.current = setTimeout(hide, 3000)
+    // Longer with a remote, which takes a while to get across the bar.
+    hideControlsTimer.current = setTimeout(hide, browsingControls.current ? 6000 : 3000)
   }, [])
 
   // With a remote, an opened menu takes the focus and gives it back when it closes.
@@ -146,6 +154,7 @@ export default function PlayerPage() {
   // Fetch adjacent episodes
   useEffect(() => {
     if (!mediaFileId) return
+    setAdjacent(null)
     playbackApi.getAdjacent(parseInt(mediaFileId))
       .then(res => setAdjacent(res.data))
       .catch(() => {})
@@ -169,7 +178,8 @@ export default function PlayerPage() {
             clearInterval(autoNextTimer.current!)
             autoNextTimer.current = null
             setAutoNextCountdown(null)
-            navigate(`/watch/${adjacent.next}`, { state: { titleId: adjacent.titleId } })
+            // Replace, so that Back leaves the player instead of returning to the previous episode.
+            navigate(`/watch/${adjacent.next}`, { replace: true, state: { titleId: adjacent.titleId } })
           } else {
             setAutoNextCountdown(count)
           }
@@ -194,79 +204,93 @@ export default function PlayerPage() {
     }
   }, [adjacent, navigate])
 
-  // Keyboard shortcuts
+  // Keyboard and remote. What the arrows do follows what is on screen:
+  // controls hidden, left and right seek; controls shown, they move between buttons.
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       const video = videoRef.current
-      if (!video) return
-      if ((e.target as HTMLElement).tagName === 'INPUT') return
+      const player = containerRef.current
+      if (!video || !player) return
+      const target = e.target as HTMLInputElement
+      // Text boxes keep their keys; the sliders are handled here.
+      if (target.tagName === 'INPUT' && target.type !== 'range') return
+
+      const arrow = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].indexOf(e.key) >= 0
+      const sideways = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
+      const vertical = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0
+      const byRemote = () => {
+        browsingControls.current = true
+        document.documentElement.classList.add('remote')
+        resetHideTimer()
+      }
+
       const menu = menuRef.current
       if (browsingControls.current && menu) {
         // Up and down walk the menu; sideways or back closes it. OK presses the item on its own.
-        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        if (vertical) {
           e.preventDefault()
           const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('button'))
           const index = items.indexOf(document.activeElement as HTMLButtonElement)
-          items[Math.max(0, Math.min(items.length - 1, index + (e.key === 'ArrowDown' ? 1 : -1)))]?.focus()
-        } else if (['ArrowLeft', 'ArrowRight', 'Escape', 'Backspace'].indexOf(e.key) >= 0) {
+          items[Math.max(0, Math.min(items.length - 1, index + vertical))]?.focus()
+        } else if (sideways || e.key === 'Escape' || e.key === 'Backspace') {
           e.preventDefault()
           setShowSubMenu(null)
         }
         resetHideTimer()
         return
       }
+
+      // The bar at the bottom, plus the next-episode buttons while they are offered.
+      const row = Array.from(player.querySelectorAll<HTMLButtonElement>('[data-row] button'))
+      const seekBar = seekBarRef.current
+      const back = backButtonRef.current
+      const active = document.activeElement as HTMLElement | null
+
       if (browsingControls.current) {
-        const buttons = Array.from(containerRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])
-        const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
         if (e.key === 'Escape' || e.key === 'Backspace') {
           e.preventDefault()
           browsingControls.current = false
           setShowSubMenu(null)
-          ;(document.activeElement as HTMLElement | null)?.blur()
+          active?.blur()
           return
         }
-        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
-        if (step) {
+        if (arrow) {
           e.preventDefault()
-          if (index < 0) playButtonRef.current?.focus()
-          else buttons[(index + step + buttons.length) % buttons.length].focus()
-          resetHideTimer()
+          byRemote()
+          if (active === seekBar) {
+            if (sideways) seekTo(video.currentTime + 10 * sideways)
+            else if (vertical > 0) playButtonRef.current?.focus()
+            else back?.focus()
+          } else if (active === back) {
+            if (vertical > 0) seekBar?.focus()
+          } else {
+            const index = row.indexOf(active as HTMLButtonElement)
+            if (index < 0) playButtonRef.current?.focus()
+            else if (sideways) row[(index + sideways + row.length) % row.length].focus()
+            else if (vertical < 0) seekBar?.focus()
+          }
           return
         }
         // OK and space press the focused button on their own.
-        if (index >= 0 && (e.key === 'Enter' || e.key === ' ')) { resetHideTimer(); return }
-      } else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
+        if ((e.key === 'Enter' || e.key === ' ') && active?.tagName === 'BUTTON') { resetHideTimer(); return }
+      } else if (arrow || (e.key === 'Enter' && target.tagName !== 'BUTTON')) {
         e.preventDefault()
-        browsingControls.current = true
-        playButtonRef.current?.focus()
-        resetHideTimer()
+        const seeking = !showControls && sideways !== 0
+        byRemote()
+        if (seeking) {
+          seekTo(video.currentTime + 10 * sideways)
+          seekBar?.focus()
+        } else {
+          playButtonRef.current?.focus()
+        }
         return
       }
+
       switch (e.key) {
         case ' ':
         case 'MediaPlayPause':
           e.preventDefault()
           isPlaying ? video.pause() : video.play()
-          resetHideTimer()
-          break
-        case 'ArrowRight':
-          e.preventDefault()
-          seekTo(video.currentTime + 10)
-          resetHideTimer()
-          break
-        case 'ArrowLeft':
-          e.preventDefault()
-          seekTo(video.currentTime - 10)
-          resetHideTimer()
-          break
-        case 'ArrowUp':
-          e.preventDefault()
-          video.volume = Math.min(video.volume + 0.1, 1)
-          resetHideTimer()
-          break
-        case 'ArrowDown':
-          e.preventDefault()
-          video.volume = Math.max(video.volume - 0.1, 0)
           resetHideTimer()
           break
         case 'f':
@@ -280,7 +304,7 @@ export default function PlayerPage() {
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [isPlaying, navigate, resetHideTimer, seekTo])
+  }, [isPlaying, showControls, navigate, resetHideTimer, seekTo])
 
   // Fullscreen change listener
   useEffect(() => {
@@ -371,11 +395,13 @@ export default function PlayerPage() {
 
   const goBack = () => {
     saveProgress()
-    navigate('/library')
+    // Back to where the video was opened from, when there is such a page.
+    if (window.history.state && window.history.state.idx > 0) navigate(-1)
+    else navigate('/library')
   }
 
   const navToEpisode = (epId: number) => {
-    navigate(`/watch/${epId}`)
+    navigate(`/watch/${epId}`, { replace: true })
   }
 
   const handleOverlayClick = (e: React.MouseEvent) => {
@@ -430,7 +456,7 @@ export default function PlayerPage() {
 
       {/* Auto-next countdown */}
       {autoNextCountdown !== null && adjacent?.next && (
-        <div className="absolute bottom-28 right-6 z-30 bg-black/80 rounded-xl px-5 py-4 flex flex-col items-end gap-2">
+        <div data-row className="absolute bottom-28 right-6 z-30 bg-black/80 rounded-xl px-5 py-4 flex flex-col items-end gap-2">
           <p className="text-white text-sm">
             {adjacent.nextTitle
               ? `S${adjacent.nextSeason}E${adjacent.nextEpisode} — ${adjacent.nextTitle}`
@@ -484,6 +510,7 @@ export default function PlayerPage() {
       >
         {/* Back button */}
         <button
+          ref={backButtonRef}
           onClick={(e) => { e.stopPropagation(); goBack() }}
           className="absolute top-4 left-4 bg-black/50 text-white p-2 rounded-full hover:bg-black/70 transition"
         >
@@ -491,6 +518,18 @@ export default function PlayerPage() {
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
         </button>
+
+        {/* What is playing */}
+        {adjacent?.name && (
+          <div className="absolute top-4 left-20 right-4 pointer-events-none">
+            <p className="text-white text-lg font-semibold truncate">{adjacent.name}</p>
+            {adjacent.season !== undefined && (
+              <p className="text-cinema-muted text-sm truncate">
+                S{adjacent.season}E{adjacent.episode}{adjacent.episodeTitle ? ` · ${adjacent.episodeTitle}` : ''}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Center play/pause indicator (big) */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -501,6 +540,7 @@ export default function PlayerPage() {
         <div className="absolute bottom-0 left-0 right-0 px-4 pb-4" onClick={e => e.stopPropagation()}>
           {/* Seek bar */}
           <input
+            ref={seekBarRef}
             type="range"
             min={0}
             max={duration || 1}
@@ -510,7 +550,7 @@ export default function PlayerPage() {
             className="w-full h-1 mb-3 accent-cinema-accent cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           />
 
-          <div className="flex items-center justify-between gap-2">
+          <div data-row className="flex items-center justify-between gap-2">
             {/* Left side controls */}
             <div className="flex items-center gap-2">
               {/* Prev episode */}

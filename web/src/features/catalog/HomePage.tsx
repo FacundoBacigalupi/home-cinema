@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { catalogApi, type HomeData, type TitleCard } from '../../api/catalogApi'
 import HeroBanner from '../../components/HeroBanner'
 import HorizontalRow from '../../components/HorizontalRow'
+import ContinueWatchingRow from './ContinueWatchingRow'
 import TitlePreviewModal from './TitlePreviewModal'
 
 export default function HomePage() {
@@ -63,6 +64,7 @@ export default function HomePage() {
       {!hero && loading && <div className="w-full h-[60vh] skeleton" />}
 
       <div className="py-6 -mt-8 relative z-10">
+        <ContinueWatchingRow />
         {sections.map(s => (
           <HorizontalRow
             key={s.key}

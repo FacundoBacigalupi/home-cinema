@@ -59,6 +59,7 @@ public class LibraryController {
     private Map<String, Object> toCard(Title t) {
         Map<String, Object> card = new LinkedHashMap<>();
         card.put("id", t.getId());
+        card.put("externalId", t.getExternalId());
         card.put("type", t.getType().name());
         card.put("title", t.getTitle());
         card.put("posterPath", t.getPosterPath());

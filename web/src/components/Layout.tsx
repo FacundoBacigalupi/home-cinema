@@ -22,10 +22,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <nav className="fixed top-0 left-0 right-0 z-50 bg-gradient-to-b from-cinema-bg to-transparent">
         <div className="flex items-center justify-between px-6 md:px-10 h-16">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2 hover:opacity-80 transition">
+          <div className="flex items-center gap-2">
             <img src="/icon.png" alt="HomeCinema" className="h-8 w-8 object-contain" />
             <span className="text-xl font-bold text-white">{t('app.name')}</span>
-          </Link>
+          </div>
 
           {/* Nav links */}
           <div className="hidden md:flex items-center gap-6">
@@ -34,6 +34,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 key={to}
                 to={to}
                 data-focusable="true"
+                aria-current={location.pathname === to ? 'page' : undefined}
                 className={clsx(
                   'flex items-center gap-1.5 text-sm font-medium transition',
                   location.pathname === to

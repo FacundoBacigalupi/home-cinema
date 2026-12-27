@@ -74,8 +74,10 @@ public class RequestController {
         req.setNote(body.getNote());
         requestRepo.save(req);
 
-        title.setStatus(Title.Status.REQUESTED);
-        titleRepo.save(title);
+        if (title.getStatus() != Title.Status.AVAILABLE) {
+            title.setStatus(Title.Status.REQUESTED);
+            titleRepo.save(title);
+        }
 
         return ResponseEntity.ok(ApiResponse.ok("Request submitted"));
     }

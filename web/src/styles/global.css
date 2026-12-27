@@ -66,3 +66,15 @@ video::-webkit-media-controls-enclosure { display: none !important; }
   .backdrop-card { position: relative; height: 0; padding-top: 56.25%; }
   .poster-card > *, .backdrop-card > * { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 }
+
+/* Where the remote is: a white frame with a red halo, visible from the sofa. */
+html.remote a:focus,
+html.remote button:focus,
+html.remote input:focus,
+html.remote select:focus,
+html.remote [role="button"]:focus {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 8px rgba(229, 9, 20, 0.85);
+  border-radius: 6px;
+}

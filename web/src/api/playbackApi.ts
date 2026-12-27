@@ -16,6 +16,11 @@ export interface TrackInfo {
 }
 
 export interface AdjacentEpisodes {
+  /** Title of what is playing, or the file name when it is not identified. */
+  name?: string
+  season?: number
+  episode?: number
+  episodeTitle?: string
   prev: number | null
   next: number | null
   titleId?: number
@@ -50,6 +55,16 @@ export interface OnlineSubtitle {
   downloads: number
   hearingImpaired: boolean
   matchesFile: boolean
+}
+
+export interface ContinueItem {
+  mediaFileId: number
+  titleName: string
+  posterPath?: string
+  backdropPath?: string
+  progressPercent: number
+  season?: number
+  episode?: number
 }
 
 export const playbackApi = {
@@ -88,6 +103,9 @@ export const playbackApi = {
       body: JSON.stringify({ mediaFileId, positionSec, durationSec }),
     }).catch(() => {})
   },
+
+  getContinueWatching: () =>
+    client.get<ContinueItem[]>('/playback/continue-watching'),
 
   getAdjacent: (mediaFileId: number) =>
     client.get<AdjacentEpisodes>(`/playback/media/${mediaFileId}/adjacent`),

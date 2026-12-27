@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -13,6 +15,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -31,6 +34,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /** The interface is the HomeCinema web app; this only remembers where the server is and shows it. */
 public class MainActivity extends Activity {
@@ -48,12 +52,17 @@ public class MainActivity extends Activity {
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private boolean heldBack;
     private int attempt;
+    private Offline offline;
+    /** Set while the catalog that works without the computer is on screen. */
+    private boolean showingCatalog;
+    private final Handler handler = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         preferences = getSharedPreferences("homecinema", MODE_PRIVATE);
+        offline = new Offline(preferences);
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(10, 10, 15));
         setContentView(root);
@@ -66,21 +75,99 @@ public class MainActivity extends Activity {
     private void openReachable() {
         final String home = preferences.getString(KEY, null);
         final String outside = preferences.getString(OUTSIDE_KEY, null);
-        if (outside == null) {
-            open(home);
-            return;
-        }
+        showingCatalog = false;
         root.removeAllViews();
         destroyWeb();
         root.addView(text("Conectando…", 20, Color.LTGRAY), fill());
         final int current = ++attempt;
         new Thread(() -> {
-            final String address = answers(home) ? home : outside;
+            final String address = answers(home) ? home : outside != null && answers(outside) ? outside : null;
             runOnUiThread(() -> {
                 // The address screen may have been opened while waiting.
-                if (current == attempt && !isDestroyed()) open(address);
+                if (current != attempt || isDestroyed()) return;
+                if (address != null) open(address);
+                else unreachable();
             });
         }).start();
+    }
+
+    /** The computer is off or away: the catalog if the app has what it needs, or the address screen. */
+    private void unreachable() {
+        if (offline.available()) showCatalog();
+        else showSetup("No se pudo conectar. Revisá que la compu esté prendida y la dirección.");
+    }
+
+    private void showCatalog() {
+        final int current = ++attempt;
+        showingCatalog = true;
+        root.removeAllViews();
+        destroyWeb();
+        web = new WebView(this);
+        web.setBackgroundColor(Color.rgb(10, 10, 15));
+        web.getSettings().setJavaScriptEnabled(true);
+        // Only the page packed in the app may run here, since it can call the bridge.
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return true;
+            }
+        });
+        web.addJavascriptInterface(new Bridge(), "HomeCinema");
+        root.addView(web, fill());
+        web.loadUrl("file:///android_asset/offline.html");
+        web.requestFocus();
+        watchForServer(current);
+    }
+
+    /** While the catalog is open, looks for the server and sends the requests when it answers. */
+    private void watchForServer(final int current) {
+        handler.postDelayed(() -> {
+            if (current != attempt || isDestroyed()) return;
+            final String home = preferences.getString(KEY, null);
+            final String outside = preferences.getString(OUTSIDE_KEY, null);
+            new Thread(() -> {
+                final String address = answers(home) ? home : outside != null && answers(outside) ? outside : null;
+                if (address != null) offline.sync(address);
+                runOnUiThread(() -> {
+                    if (current != attempt || isDestroyed() || web == null) return;
+                    if (address != null) web.evaluateJavascript("serverIsBack()", null);
+                    watchForServer(current);
+                });
+            }).start();
+        }, 20000);
+    }
+
+    /** What the offline page can ask of the app. */
+    private class Bridge {
+        @JavascriptInterface
+        public String config() {
+            return offline.config(Locale.getDefault().getLanguage().equals("en") ? "en-US" : "es-ES");
+        }
+
+        @JavascriptInterface
+        public String pending() {
+            return offline.pending();
+        }
+
+        @JavascriptInterface
+        public void add(String entry) {
+            offline.add(entry);
+        }
+
+        @JavascriptInterface
+        public void remove(String externalId, String type) {
+            offline.remove(externalId, type);
+        }
+
+        @JavascriptInterface
+        public void retry() {
+            runOnUiThread(() -> openReachable());
+        }
+
+        @JavascriptInterface
+        public void settings() {
+            runOnUiThread(() -> showSetup(null));
+        }
     }
 
     private static boolean answers(String address) {
@@ -125,9 +212,11 @@ public class MainActivity extends Activity {
             web.clearHistory();
         }
         editor.apply();
+        new Thread(() -> offline.sync(address)).start();
     }
 
     private void open(String address) {
+        showingCatalog = false;
         root.removeAllViews();
         destroyWeb();
         web = new WebView(this);
@@ -146,7 +235,7 @@ public class MainActivity extends Activity {
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 // Only the page itself: a missing poster must not send the user back to the setup screen.
                 if (request.isForMainFrame() && view == web) {
-                    showSetup("No se pudo conectar. Revisá que la compu esté prendida y la dirección.");
+                    unreachable();
                 }
             }
         });
@@ -170,6 +259,7 @@ public class MainActivity extends Activity {
 
     private void showSetup(String problem) {
         attempt++;
+        showingCatalog = false;
         root.removeAllViews();
         destroyWeb();
 
@@ -244,6 +334,11 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (fullscreen != null) leaveFullscreen();
+        else if (showingCatalog && web != null) {
+            web.evaluateJavascript("closeDetail()", closed -> {
+                if (!"true".equals(closed)) finish();
+            });
+        }
         else if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }

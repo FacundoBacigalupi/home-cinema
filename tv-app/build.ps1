@@ -29,8 +29,8 @@ New-Item -ItemType Directory -Force "$build\classes", "$build\dex" | Out-Null
 
 Invoke-Tool "$tools\aapt2.exe" compile --dir "$PSScriptRoot\res" -o "$build\res.zip"
 Invoke-Tool "$tools\aapt2.exe" link -I $android --manifest "$PSScriptRoot\AndroidManifest.xml" `
-    --min-sdk-version 23 --target-sdk-version 34 --version-code 4 --version-name 1.3.0 `
-    -o "$build\unsigned.apk" "$build\res.zip"
+    --min-sdk-version 23 --target-sdk-version 34 --version-code 5 --version-name 1.4.0 `
+    -A "$PSScriptRoot\assets" -o "$build\unsigned.apk" "$build\res.zip"
 
 $sources = Get-ChildItem "$PSScriptRoot\src" -Recurse -Filter *.java | Select-Object -ExpandProperty FullName
 Invoke-Tool "$Jdk\bin\javac.exe" -nowarn -source 8 -target 8 -encoding UTF-8 -classpath $android -d "$build\classes" $sources
