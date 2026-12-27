@@ -21,6 +21,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.*;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /** What the admin screen does with video files: list, add, identify and delete them. */
@@ -90,6 +91,56 @@ public class MediaManagementService {
         }
         scanner.remove(mf);
         releaseTitle(title);
+        deleteLeftovers(id, file.toPath());
+    }
+
+    /** Removes every video of a title: the movie, or all the episodes of a series. */
+    public void deleteTitle(long titleId) {
+        Title title = titleRepo.findById(titleId).orElseThrow(() -> new MediaManagementException("NOT_FOUND"));
+        List<Long> ids = mediaFileRepo.findByTitle(title).stream().map(MediaFile::getId).toList();
+        if (ids.isEmpty()) throw new MediaManagementException("NOT_FOUND");
+        ids.forEach(this::delete);
+    }
+
+    /** Subtitles of a deleted video, and its show folder once nothing is left in it. */
+    private void deleteLeftovers(long id, Path video) {
+        Path folder = video.toAbsolutePath().normalize().getParent();
+        String name = video.getFileName().toString();
+        String base = name.substring(0, Math.max(name.lastIndexOf('.'), 0));
+        // "Name.srt" or "Name.es.srt", never the subtitles of a longer file name.
+        Pattern sidecar = Pattern.compile(Pattern.quote(base) + "(\\.[A-Za-z]{2,3}([-_][A-Za-z]{2})?)?\\.(srt|vtt|ass|ssa|sub|idx)",
+                Pattern.CASE_INSENSITIVE);
+        try {
+            if (!base.isEmpty() && Files.isDirectory(folder)) {
+                try (Stream<Path> files = Files.list(folder)) {
+                    for (Path file : files.filter(f -> sidecar.matcher(f.getFileName().toString()).matches()).toList()) {
+                        Files.deleteIfExists(file);
+                    }
+                }
+            }
+            // Downloaded subtitles are kept next to the database.
+            Path downloaded = Path.of(props.getDatabase().getPath()).toAbsolutePath().getParent()
+                    .resolve("subtitles").resolve(String.valueOf(id));
+            if (Files.isDirectory(downloaded)) {
+                try (Stream<Path> files = Files.list(downloaded)) {
+                    for (Path file : files.toList()) Files.delete(file);
+                }
+                Files.delete(downloaded);
+            }
+            for (String media : List.of(props.getMedia().getMoviesPath(), props.getMedia().getSeriesPath())) {
+                Path root = Path.of(media).toAbsolutePath().normalize();
+                // Only folders inside the library ones, never those themselves.
+                for (Path empty = folder; empty.startsWith(root) && !empty.equals(root); empty = empty.getParent()) {
+                    try (Stream<Path> files = Files.list(empty)) {
+                        if (files.findAny().isPresent()) break;
+                    }
+                    Files.delete(empty);
+                }
+            }
+        } catch (IOException e) {
+            // The video is gone, which is what was asked for.
+            log.warn("Could not clean up after {}: {}", video, e.toString());
+        }
     }
 
     /** Ties a file to a TMDb title chosen by hand. Season and episode are used for series only. */

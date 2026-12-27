@@ -171,6 +171,10 @@
     }
   },
   "library": {
+    "delete": "Delete",
+    "confirmDelete": "Delete “{{title}}” from the server? The file is removed and cannot be recovered.",
+    "confirmDeleteSeries": "Delete “{{title}}” from the server? All its episodes are removed and cannot be recovered.",
+    "deleteFailed": "Not everything could be deleted. It may be playing.",
     "unidentified": "Unidentified",
     "title": "My Library",
     "empty": "No media files found. Copy your movies and series to the media folder.",

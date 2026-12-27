@@ -171,6 +171,10 @@
     }
   },
   "library": {
+    "delete": "Borrar",
+    "confirmDelete": "¿Borrar «{{title}}» del servidor? El archivo se elimina y no se puede recuperar.",
+    "confirmDeleteSeries": "¿Borrar «{{title}}» del servidor? Se eliminan todos sus capítulos y no se pueden recuperar.",
+    "deleteFailed": "No se pudo borrar todo. Puede que se esté reproduciendo.",
     "unidentified": "Sin identificar",
     "title": "Mi biblioteca",
     "empty": "No se encontraron archivos. Copia tus películas y series a la carpeta media.",

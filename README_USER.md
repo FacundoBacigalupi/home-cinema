@@ -70,6 +70,8 @@ HomeCinema reads filenames to identify your media:
 
 A file that cannot be identified can still be played, from **Library → Unidentified**.
 
+To free space, press **Delete** under a title in **Library** (also from the TV). It removes the video files from the server's disk for good, all episodes in the case of a series. Files added from Downloads keep their original there, so delete that too to get the space back.
+
 Supported containers: `.mkv`, `.mp4`, `.avi`, `.mov`, `.m4v`, `.ts`
 
 Embedded subtitles and audio tracks are detected automatically.

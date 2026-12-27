@@ -71,6 +71,7 @@ Managing files (used by the admin screen; errors are `400 {"code": …}`):
 |---|---|
 | `GET /api/v1/admin/files` | Every video file |
 | `DELETE /api/v1/admin/files/{id}` | Delete from disk and library |
+| `DELETE /api/v1/admin/titles/{id}` | Delete every video of a title (all episodes of a series) |
 | `POST /api/v1/admin/files/{id}/identify` | `{externalId, type, season, episode}` |
 | `POST /api/v1/admin/upload?kind=movie\|series&show=&name=` | Body is the file (`application/octet-stream`) |
 | `GET`, `POST /api/v1/admin/import` | List the import folder; add `{paths, kind, show}` |

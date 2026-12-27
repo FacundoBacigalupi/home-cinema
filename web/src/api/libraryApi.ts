@@ -7,6 +7,9 @@ export const libraryApi = {
   getRecentlyAdded: (limit = 20) =>
     client.get('/library/recently-added', { params: { limit } }),
 
+  /** Deletes its files from the server's disk. */
+  removeTitle: (titleId: number) => client.delete(`/admin/titles/${titleId}`),
+
   getUnmatched: () =>
     client.get('/library/unmatched'),
 

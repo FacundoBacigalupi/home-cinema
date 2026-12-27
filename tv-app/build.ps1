@@ -11,8 +11,8 @@ param(
     # Updates only install over an app signed with the same key, so keep this file.
     [string]$Keystore = "$HOME\homecinema-tv.keystore",
     # The TV offers an update when the server's number is higher. release.ps1 sets both.
-    [int]$VersionCode = 10201,
-    [string]$VersionName = '1.2.1'
+    [int]$VersionCode = 10202,
+    [string]$VersionName = '1.2.2'
 )
 $ErrorActionPreference = 'Stop'
 

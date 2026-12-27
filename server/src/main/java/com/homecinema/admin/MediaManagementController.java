@@ -34,6 +34,12 @@ public class MediaManagementController {
         return ResponseEntity.noContent().build();
     }
 
+    @DeleteMapping("/titles/{id}")
+    public ResponseEntity<?> deleteTitle(@PathVariable long id) {
+        media.deleteTitle(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/files/{id}/identify")
     public ResponseEntity<?> identify(@PathVariable long id, @RequestBody IdentifyRequest request) {
         media.identify(id, request.externalId(), request.type(), request.season(), request.episode());

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { libraryApi } from '../../api/libraryApi'
+import { mediaApi } from '../../api/mediaApi'
+import ConfirmDialog from '../../components/ConfirmDialog'
 import PosterCard from '../../components/PosterCard'
 import { offline } from '../../offline/bridge'
 import TitlePreviewModal from '../catalog/TitlePreviewModal'
@@ -15,8 +17,10 @@ export default function LibraryPage() {
   const [typeFilter, setTypeFilter] = useState<'all' | 'MOVIE' | 'SERIES'>('all')
   const [scanning, setScanning] = useState(false)
   const [previewTitle, setPreviewTitle] = useState<TitleCard | null>(null)
+  const [deleting, setDeleting] = useState<{ name: string; series: boolean; run: () => Promise<unknown> } | null>(null)
+  const [deleteFailed, setDeleteFailed] = useState(false)
 
-  useEffect(() => {
+  const load = () => {
     libraryApi.getTitles()
       .then(res => setTitles(res.data as TitleCard[]))
       .catch(() => {})
@@ -24,7 +28,23 @@ export default function LibraryPage() {
     libraryApi.getUnmatched()
       .then(res => setUnmatched(res.data as { id: number; path: string }[]))
       .catch(() => {})
-  }, [])
+  }
+
+  const erase = async (run: () => Promise<unknown>) => {
+    setDeleting(null)
+    setDeleteFailed(false)
+    try {
+      await run()
+    } catch {
+      setDeleteFailed(true)
+    }
+    load()
+  }
+
+  const fileName = (path: string) => path.split(/[\\/]/).pop() || path
+  const deleteButton = 'bg-cinema-surface border border-cinema-border text-red-400 hover:border-red-400 rounded-lg px-3 py-1.5 text-sm transition'
+
+  useEffect(load, [])
 
   const filtered = typeFilter === 'all' ? titles : titles.filter(t => t.type === typeFilter)
 
@@ -57,6 +77,8 @@ export default function LibraryPage() {
         </button>}
       </div>
 
+      {deleteFailed && <p role="alert" className="text-red-400 text-sm mb-4">{t('library.deleteFailed')}</p>}
+
       {/* Type filter */}
       <div className="flex gap-2 mb-6">
         {[
@@ -88,7 +110,16 @@ export default function LibraryPage() {
       ) : (
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-4">
           {filtered.map(title => (
-            <PosterCard key={title.id} title={title} onPreview={setPreviewTitle} className="!w-full" />
+            <div key={title.id} className="flex flex-col gap-2">
+              <PosterCard title={title} onPreview={setPreviewTitle} className="!w-full" />
+              {!offline && title.id !== null && (
+                <button type="button" data-focusable="true" className={deleteButton}
+                  aria-label={`${t('library.delete')}: ${title.title}`}
+                  onClick={() => setDeleting({ name: title.title, series: title.type === 'SERIES', run: () => libraryApi.removeTitle(title.id!) })}>
+                  {t('library.delete')}
+                </button>
+              )}
+            </div>
           ))}
         </div>
       )}
@@ -97,16 +128,31 @@ export default function LibraryPage() {
           <h2 className="text-lg font-semibold text-white mb-3">{t('library.unidentified')}</h2>
           <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {unmatched.map(file => (
-              <li key={file.id}>
+              <li key={file.id} className="flex items-stretch gap-2">
                 <Link to={`/watch/${file.id}`} data-focusable="true"
-                  className="flex items-center gap-3 h-full bg-cinema-surface border border-cinema-border hover:border-white rounded-lg p-4">
+                  className="flex flex-1 min-w-0 items-center gap-3 h-full bg-cinema-surface border border-cinema-border hover:border-white rounded-lg p-4">
                   <span aria-hidden="true" className="text-cinema-accent text-xl">▶</span>
-                  <span className="text-white text-sm break-all">{file.path.split(/[\\/]/).pop()}</span>
+                  <span className="text-white text-sm break-all">{fileName(file.path)}</span>
                 </Link>
+                {!offline && (
+                  <button type="button" data-focusable="true" className={deleteButton}
+                    aria-label={`${t('library.delete')}: ${fileName(file.path)}`}
+                    onClick={() => setDeleting({ name: fileName(file.path), series: false, run: () => mediaApi.remove(file.id) })}>
+                    {t('library.delete')}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
         </section>
+      )}
+      {deleting && (
+        <ConfirmDialog
+          message={t(deleting.series ? 'library.confirmDeleteSeries' : 'library.confirmDelete', { title: deleting.name })}
+          confirm={t('library.delete')}
+          onConfirm={() => erase(deleting.run)}
+          onCancel={() => setDeleting(null)}
+        />
       )}
       {previewTitle && (
         <TitlePreviewModal
