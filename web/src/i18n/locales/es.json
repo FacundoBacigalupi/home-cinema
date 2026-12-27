@@ -181,6 +181,7 @@
     "filterBy": "Filtrar por"
   },
   "requests": {
+    "confirmRemove": "¿Quitar «{{title}}» de las solicitudes?",
     "remove": "Quitar",
     "title": "Mis solicitudes",
     "empty": "Todavía no has solicitado nada.",

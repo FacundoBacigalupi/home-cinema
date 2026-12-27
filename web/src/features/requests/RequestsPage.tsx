@@ -4,6 +4,7 @@ import client from '../../api/client'
 import { requestsApi } from '../../api/requestsApi'
 import PosterCard from '../../components/PosterCard'
 import TitlePreviewModal from '../catalog/TitlePreviewModal'
+import ConfirmDialog from '../../components/ConfirmDialog'
 import type { TitleCard } from '../../api/catalogApi'
 
 export default function RequestsPage() {
@@ -11,6 +12,7 @@ export default function RequestsPage() {
   const [titles, setTitles] = useState<TitleCard[]>([])
   const [loading, setLoading] = useState(true)
   const [preview, setPreview] = useState<TitleCard | null>(null)
+  const [removing, setRemoving] = useState<TitleCard | null>(null)
 
   useEffect(() => {
     client.get('/catalog/requested', { validateStatus: (s) => s < 500 })
@@ -44,7 +46,7 @@ export default function RequestsPage() {
             <div key={title.id ?? title.externalId} className="flex flex-col gap-2">
               <PosterCard title={title} onPreview={setPreview} className="!w-full" />
               {title.id !== null && (
-                <button type="button" onClick={() => remove(title.id!)} data-focusable="true"
+                <button type="button" onClick={() => setRemoving(title)} data-focusable="true"
                   aria-label={`${t('requests.remove')}: ${title.title}`}
                   className="bg-cinema-surface border border-cinema-border text-cinema-muted hover:text-white hover:border-white rounded-lg py-1.5 text-sm transition">
                   {t('requests.remove')}
@@ -53,6 +55,15 @@ export default function RequestsPage() {
             </div>
           ))}
         </div>
+      )}
+
+      {removing && (
+        <ConfirmDialog
+          message={t('requests.confirmRemove', { title: removing.title })}
+          confirm={t('requests.remove')}
+          onConfirm={() => { remove(removing.id!); setRemoving(null) }}
+          onCancel={() => setRemoving(null)}
+        />
       )}
 
       {preview && (

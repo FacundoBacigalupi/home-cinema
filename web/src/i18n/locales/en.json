@@ -181,6 +181,7 @@
     "filterBy": "Filter by"
   },
   "requests": {
+    "confirmRemove": "Remove “{{title}}” from requests?",
     "remove": "Remove",
     "title": "My Requests",
     "empty": "You haven't requested anything yet.",
