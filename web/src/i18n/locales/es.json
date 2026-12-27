@@ -126,7 +126,51 @@
       "UNAVAILABLE": "OpenSubtitles no está disponible ahora."
     }
   },
+  "media": {
+    "add": "Agregar películas y series",
+    "kind": {
+      "movie": "Película",
+      "series": "Serie"
+    },
+    "showName": "Nombre de la serie",
+    "upload": "Subir desde este dispositivo",
+    "fromFolder": "Traer de Descargas",
+    "folderEmpty": "No hay videos en esa carpeta.",
+    "folderInfo": "El original queda donde está. Los archivos que se están descargando se ven solo en parte.",
+    "addSelected": "Agregar seleccionados ({{count}})",
+    "added": "Agregado. En un momento aparece en la lista.",
+    "files": "Archivos",
+    "filter": "Filtrar por nombre",
+    "onlyUnidentified": "Solo sin identificar",
+    "noFiles": "No hay archivos.",
+    "unidentified": "Sin identificar",
+    "unreadable": "no se puede leer",
+    "identify": "Identificar",
+    "close": "Cerrar",
+    "cancel": "Cancelar",
+    "delete": "Borrar",
+    "confirmDelete": "Sí, borrar",
+    "deleteWarning": "El video se borra de HomeCinema y no se puede recuperar. Si lo trajiste de Descargas, el original sigue ahí.",
+    "season": "Temporada",
+    "episode": "Episodio",
+    "searchName": "Nombre a buscar",
+    "search": "Buscar",
+    "noResults": "No se encontró nada. Probá con otro nombre.",
+    "errors": {
+      "EXISTS": "Ya hay un archivo con ese nombre.",
+      "BAD_NAME": "Ese nombre no se puede usar.",
+      "NOT_VIDEO": "Eso no es un archivo de video.",
+      "SHOW_REQUIRED": "Primero escribí el nombre de la serie.",
+      "NOT_FOUND": "No se encontró el archivo.",
+      "DELETE_FAILED": "No se pudo borrar. Puede estar abierto en otro programa.",
+      "WRITE_FAILED": "No se pudo guardar. Revisá el espacio libre.",
+      "NO_KEY": "Falta la clave API de TMDb (Ajustes).",
+      "EPISODE_REQUIRED": "Poné la temporada y el episodio.",
+      "OTHER": "Algo salió mal. Probá de nuevo."
+    }
+  },
   "library": {
+    "unidentified": "Sin identificar",
     "title": "Mi biblioteca",
     "empty": "No se encontraron archivos. Copia tus películas y series a la carpeta media.",
     "movies": "Películas",
@@ -136,6 +180,7 @@
     "filterBy": "Filtrar por"
   },
   "requests": {
+    "remove": "Quitar",
     "title": "Mis solicitudes",
     "empty": "Todavía no has solicitado nada.",
     "pending": "Pendiente",

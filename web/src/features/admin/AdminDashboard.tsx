@@ -2,6 +2,9 @@ import React, { useEffect, useState, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { adminApi } from '../../api/adminApi'
+import { MediaFileItem, mediaApi } from '../../api/mediaApi'
+import AddMediaSection from './AddMediaSection'
+import FilesSection from './FilesSection'
 
 export default function AdminDashboard() {
   const { t } = useTranslation()
@@ -13,6 +16,7 @@ export default function AdminDashboard() {
   const [clearing, setClearing] = useState(false)
   const [cacheCleared, setCacheCleared] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [files, setFiles] = useState<MediaFileItem[]>([])
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const fetchStats = async () => {
@@ -20,7 +24,16 @@ export default function AdminDashboard() {
     setStats(res.data)
   }
 
+  const fetchFiles = () => mediaApi.files().then(res => setFiles(res.data)).catch(() => {})
+
+  // New files are indexed in the background, a few seconds after they arrive.
+  const refreshSoon = () => {
+    fetchData()
+    ;[4000, 15000, 40000].forEach(ms => window.setTimeout(fetchData, ms))
+  }
+
   const fetchData = async () => {
+    fetchFiles()
     const [statsRes, jobsRes, errorsRes] = await Promise.allSettled([
       adminApi.getStats(),
       adminApi.getJobs(),
@@ -172,6 +185,9 @@ export default function AdminDashboard() {
             <p className="mt-3 text-green-400 text-sm">{t('admin.clearHlsCacheDone')}</p>
           )}
         </section>
+
+        <AddMediaSection onChanged={refreshSoon} />
+        <FilesSection files={files} onChanged={fetchData} />
 
         {/* Jobs */}
         <section className="bg-cinema-surface rounded-2xl p-6 mb-6">

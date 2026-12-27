@@ -38,6 +38,8 @@ HomeCinema reads filenames to identify your media:
 | Episode | `Breaking Bad S01E01.mkv` |
 | Episode (alt) | `Friends 1x01.avi` |
 
+A file that cannot be identified can still be played, from **Library → Unidentified**.
+
 Supported containers: `.mkv`, `.mp4`, `.avi`, `.mov`, `.m4v`, `.ts`
 
 Embedded subtitles and audio tracks are detected automatically.
@@ -72,7 +74,7 @@ Every title shows which streaming services offer it in your country (Uruguay unl
 
 ## Requesting titles
 
-If a movie or show isn't in your library, search for it in the catalog and click **Request**. Requests are listed in the Requests section and in the Admin panel.
+If a movie or show isn't in your library, search for it in the catalog and click **Request**. Requests are listed in the Requests section and in the Admin panel. **Remove** under a poster in Requests takes it off the list.
 
 ## Settings
 
@@ -84,8 +86,10 @@ If a movie or show isn't in your library, search for it in the catalog and click
 
 ## Admin panel
 
-Accessible from the nav bar. There are no accounts, so anyone on your network can open it.
+Accessible from the nav bar (the arrow icon at the top on a phone). There are no accounts, so anyone on your network can open it, including to add and delete videos.
 
+- **Add movies and series** — upload videos from the device you are using, or take them from the computer's Downloads folder (change it with `importPath`). Taking them from Downloads uses no extra space when both are on the same drive, and leaves the original in place.
+- **Files** — every video: play it, **identify** it by hand (search the title; for series, set season and episode) or delete it from the computer.
 - **Scan library** — rescans your media folders immediately.
 - **Identify files** — matches unidentified files to TMDb metadata (requires TMDb API key).
 - **Clear HLS cache** — deletes the converted videos; they are converted again on next play.

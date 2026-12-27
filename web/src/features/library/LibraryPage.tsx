@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { libraryApi } from '../../api/libraryApi'
 import PosterCard from '../../components/PosterCard'
 import TitlePreviewModal from '../catalog/TitlePreviewModal'
@@ -9,6 +10,7 @@ export default function LibraryPage() {
   const { t } = useTranslation()
   const [titles, setTitles] = useState<TitleCard[]>([])
   const [loading, setLoading] = useState(true)
+  const [unmatched, setUnmatched] = useState<{ id: number; path: string }[]>([])
   const [typeFilter, setTypeFilter] = useState<'all' | 'MOVIE' | 'SERIES'>('all')
   const [scanning, setScanning] = useState(false)
   const [previewTitle, setPreviewTitle] = useState<TitleCard | null>(null)
@@ -18,6 +20,9 @@ export default function LibraryPage() {
       .then(res => setTitles(res.data as TitleCard[]))
       .catch(() => {})
       .finally(() => setLoading(false))
+    libraryApi.getUnmatched()
+      .then(res => setUnmatched(res.data as { id: number; path: string }[]))
+      .catch(() => {})
   }, [])
 
   const filtered = typeFilter === 'all' ? titles : titles.filter(t => t.type === typeFilter)
@@ -74,7 +79,7 @@ export default function LibraryPage() {
             <div key={i} className="poster-card rounded-lg skeleton" />
           ))}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : filtered.length === 0 && unmatched.length > 0 ? null : filtered.length === 0 ? (
         <div className="text-center py-20 text-cinema-muted">
           <div className="text-6xl mb-4">🎬</div>
           <p>{t('library.empty')}</p>
@@ -85,6 +90,22 @@ export default function LibraryPage() {
             <PosterCard key={title.id} title={title} onPreview={setPreviewTitle} className="!w-full" />
           ))}
         </div>
+      )}
+      {unmatched.length > 0 && typeFilter === 'all' && (
+        <section className="mt-8">
+          <h2 className="text-lg font-semibold text-white mb-3">{t('library.unidentified')}</h2>
+          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {unmatched.map(file => (
+              <li key={file.id}>
+                <Link to={`/watch/${file.id}`} data-focusable="true"
+                  className="flex items-center gap-3 h-full bg-cinema-surface border border-cinema-border hover:border-white rounded-lg p-4">
+                  <span aria-hidden="true" className="text-cinema-accent text-xl">▶</span>
+                  <span className="text-white text-sm break-all">{file.path.split(/[\\/]/).pop()}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {previewTitle && (
         <TitlePreviewModal

@@ -60,6 +60,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
           {/* Profile and settings */}
           <div className="flex items-center gap-4">
+            <Link to="/admin" title={t('nav.admin')} aria-label={t('nav.admin')} data-focusable="true"
+              className="md:hidden text-cinema-muted hover:text-white transition">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v10m0 0l-4-4m4 4l4-4M5 20h14" />
+              </svg>
+            </Link>
             <Link to="/profiles" title={t('profiles.title')} aria-label={t('profiles.title')}
               className="text-cinema-muted hover:text-white transition" data-focusable="true">
               <ProfileIcon className="w-5 h-5" />

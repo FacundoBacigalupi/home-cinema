@@ -94,6 +94,7 @@ public class MediaScanner {
             job.setStatus(Job.Status.RUNNING);
             jobRepo.save(job);
 
+            normalizePaths();
             List<String> dirs = List.of(
                     props.getMedia().getMoviesPath(),
                     props.getMedia().getSeriesPath(),
@@ -142,7 +143,7 @@ public class MediaScanner {
 
     @Transactional
     public boolean processFile(File file) throws Exception {
-        String path = file.getAbsolutePath();
+        String path = file.getCanonicalPath();
         MediaFile known = mediaFileRepo.findByPath(path).orElse(null);
         if (known != null && Objects.equals(known.getFileSize(), file.length())) {
             log.debug("File already indexed: {}", path);
@@ -253,6 +254,33 @@ public class MediaScanner {
         });
     }
 
+    /** Forgets a file: its tracks, the progress on it and its converted video. */
+    public void remove(MediaFile mf) {
+        Long fileId = mf.getId();
+        progressRepo.deleteByMediaFile(mf);
+        mediaTrackRepo.deleteByMediaFile(mf);
+        mediaFileRepo.delete(mf);
+        streams.forget(fileId);
+    }
+
+    /** The same file spelled two ways ("c:" and "C:", or with "\.\") must not be listed twice. */
+    void normalizePaths() {
+        for (MediaFile mf : mediaFileRepo.findAll()) {
+            try {
+                String canonical = new File(mf.getPath()).getCanonicalPath();
+                if (canonical.equals(mf.getPath())) continue;
+                if (mediaFileRepo.existsByPath(canonical)) {
+                    remove(mf);
+                } else {
+                    mf.setPath(canonical);
+                    mediaFileRepo.save(mf);
+                }
+            } catch (Exception e) {
+                log.warn("Could not normalize {}: {}", mf.getPath(), e.getMessage());
+            }
+        }
+    }
+
     void cleanupMissingFiles() {
         List<MediaFile> all = mediaFileRepo.findAllWithTitle();
         Set<Long> affectedTitleIds = new HashSet<>();
@@ -261,14 +289,10 @@ public class MediaScanner {
             if (!new File(mf.getPath()).exists()) {
                 log.info("File missing, removing from library: {}", mf.getPath());
                 try {
-                    Long fileId = mf.getId();
                     if (mf.getTitle() != null) {
                         affectedTitleIds.add(mf.getTitle().getId());
                     }
-                    progressRepo.deleteByMediaFile(mf);
-                    mediaTrackRepo.deleteByMediaFile(mf);
-                    mediaFileRepo.delete(mf);
-                    streams.forget(fileId);
+                    remove(mf);
                     removed++;
                 } catch (Exception e) {
                     log.warn("Failed to remove missing file {}: {}", mf.getPath(), e.getMessage());
@@ -293,7 +317,11 @@ public class MediaScanner {
     }
 
     private boolean isVideoFile(File file) {
-        String name = file.getName().toLowerCase();
+        return isVideoName(file.getName());
+    }
+
+    public static boolean isVideoName(String fileName) {
+        String name = fileName.toLowerCase();
         return VIDEO_EXTENSIONS.stream().anyMatch(ext -> name.endsWith("." + ext));
     }
 

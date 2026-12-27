@@ -6,6 +6,7 @@ import com.homecinema.catalog.model.TitleRepository;
 import com.homecinema.catalog.provider.MetadataProvider;
 import com.homecinema.catalog.provider.TitleMetadata;
 import com.homecinema.common.ApiResponse;
+import com.homecinema.media.model.MediaFileRepository;
 import com.homecinema.requests.model.Request;
 import com.homecinema.requests.model.RequestRepository;
 import com.homecinema.users.User;
@@ -27,10 +28,12 @@ public class RequestController {
     private final CurrentProfile profiles;
     private final CatalogService catalogService;
     private final MetadataProvider metadataProvider;
+    private final MediaFileRepository mediaFileRepo;
 
     public RequestController(RequestRepository requestRepo, TitleRepository titleRepo,
                              CurrentProfile profiles, CatalogService catalogService,
-                             MetadataProvider metadataProvider) {
+                             MetadataProvider metadataProvider, MediaFileRepository mediaFileRepo) {
+        this.mediaFileRepo = mediaFileRepo;
         this.requestRepo = requestRepo;
         this.titleRepo = titleRepo;
         this.profiles = profiles;
@@ -111,6 +114,23 @@ public class RequestController {
         }
         requestRepo.save(req);
         return ResponseEntity.ok(ApiResponse.ok("Updated"));
+    }
+
+    /**
+     * Takes a title out of the requested list. The list is shared and there are no accounts,
+     * so this removes what every profile asked for.
+     */
+    @Transactional
+    @DeleteMapping("/api/v1/requests/title/{titleId}")
+    public ResponseEntity<?> removeRequest(@PathVariable Long titleId) {
+        Title title = titleRepo.findById(titleId).orElseThrow();
+        requestRepo.deleteAll(requestRepo.findByTitle(title));
+        if (title.getStatus() == Title.Status.REQUESTED) {
+            title.setStatus(mediaFileRepo.findByTitle(title).isEmpty()
+                    ? Title.Status.NOT_AVAILABLE : Title.Status.AVAILABLE);
+            titleRepo.save(title);
+        }
+        return ResponseEntity.noContent().build();
     }
 
     private Map<String, Object> toCard(Request r) {

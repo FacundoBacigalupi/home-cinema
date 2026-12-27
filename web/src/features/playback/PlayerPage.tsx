@@ -7,6 +7,14 @@ import SubtitleSearch from './SubtitleSearch'
 
 const PROGRESS_INTERVAL = 15000
 
+/** Spanish first, then English, then everything else in the file's order. */
+function languageRank(track: TrackInfo) {
+  const code = (track.languageCode || '').toLowerCase()
+  if (/^(es|spa)\b/.test(code)) return 0
+  if (/^(en|eng)\b/.test(code)) return 1
+  return 2
+}
+
 interface VttCue {
   start: number
   end: number
@@ -61,12 +69,35 @@ export default function PlayerPage() {
   const playButtonRef = useRef<HTMLButtonElement>(null)
   // A remote has few keys: OK moves into the control bar, where the arrows walk the buttons.
   const browsingControls = useRef(false)
+  // The open audio, subtitle or quality menu, and the button that opened it.
+  const menuRef = useRef<HTMLDivElement>(null)
+  const menuOpener = useRef<HTMLElement | null>(null)
 
   const resetHideTimer = useCallback(() => {
     setShowControls(true)
     if (hideControlsTimer.current) clearTimeout(hideControlsTimer.current)
-    hideControlsTimer.current = setTimeout(() => setShowControls(false), 3000)
+    // The controls stay while a menu is open.
+    const hide = () => {
+      if (menuRef.current) hideControlsTimer.current = setTimeout(hide, 3000)
+      else setShowControls(false)
+    }
+    hideControlsTimer.current = setTimeout(hide, 3000)
   }, [])
+
+  // With a remote, an opened menu takes the focus and gives it back when it closes.
+  useEffect(() => {
+    if (!browsingControls.current) return
+    const menu = menuRef.current
+    if (menu) {
+      menuOpener.current = document.activeElement as HTMLElement | null
+      const item = menu.querySelector<HTMLElement>('[aria-current="true"]') || menu.querySelector<HTMLElement>('button')
+      item?.focus()
+    } else {
+      // Not when the online search took over: it focuses itself.
+      if (!containerRef.current?.querySelector('[role="dialog"]')) menuOpener.current?.focus()
+      menuOpener.current = null
+    }
+  }, [showSubMenu])
 
   // Uses the remembered position: the video element reads 0 while a stream is being reloaded.
   const saveProgress = useCallback(() => {
@@ -152,6 +183,21 @@ export default function PlayerPage() {
       const video = videoRef.current
       if (!video) return
       if ((e.target as HTMLElement).tagName === 'INPUT') return
+      const menu = menuRef.current
+      if (browsingControls.current && menu) {
+        // Up and down walk the menu; sideways or back closes it. OK presses the item on its own.
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault()
+          const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('button'))
+          const index = items.indexOf(document.activeElement as HTMLButtonElement)
+          items[Math.max(0, Math.min(items.length - 1, index + (e.key === 'ArrowDown' ? 1 : -1)))]?.focus()
+        } else if (['ArrowLeft', 'ArrowRight', 'Escape', 'Backspace'].indexOf(e.key) >= 0) {
+          e.preventDefault()
+          setShowSubMenu(null)
+        }
+        resetHideTimer()
+        return
+      }
       if (browsingControls.current) {
         const buttons = Array.from(containerRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])
         const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
@@ -302,7 +348,7 @@ export default function PlayerPage() {
     )
   }
 
-  const subtitleTracks = tracks.filter(t => t.type === 'SUBTITLE')
+  const subtitleTracks = tracks.filter(t => t.type === 'SUBTITLE').sort((a, b) => languageRank(a) - languageRank(b))
   const audioTracks = tracks.filter(t => t.type === 'AUDIO')
   const activeCue = subtitleCues.find(c => currentTime >= c.start && currentTime <= c.end) ?? null
 
@@ -542,10 +588,11 @@ export default function PlayerPage() {
                     {quality === 'auto' ? t('player.qualityAuto') : quality}
                   </button>
                   {showSubMenu === 'quality' && (
-                    <div className="absolute bottom-9 right-0 bg-cinema-surface rounded-lg shadow-xl p-2 min-w-44 z-20">
+                    <div ref={menuRef} className="absolute bottom-9 right-0 bg-cinema-surface rounded-lg shadow-xl p-2 min-w-44 max-h-[45vh] overflow-y-auto z-20">
                       {qualities.map(q => (
                         <button
                           key={q}
+                          aria-current={q === quality}
                           onClick={() => { setQuality(q); setShowSubMenu(null) }}
                           className={`block w-full text-left text-xs px-3 py-2 hover:bg-cinema-hover rounded ${q === quality ? 'text-cinema-accent font-semibold' : 'text-white'}`}
                         >
@@ -567,7 +614,7 @@ export default function PlayerPage() {
                     {t('player.audioTracks')}
                   </button>
                   {showSubMenu === 'audio' && (
-                    <div className="absolute bottom-9 right-0 bg-cinema-surface rounded-lg shadow-xl p-2 min-w-44 z-20">
+                    <div ref={menuRef} className="absolute bottom-9 right-0 bg-cinema-surface rounded-lg shadow-xl p-2 min-w-44 max-h-[45vh] overflow-y-auto z-20">
                       {audioTracks.map((tr, i) => (
                         <button
                           key={tr.id}
@@ -594,7 +641,7 @@ export default function PlayerPage() {
                     {t('player.subtitles')}
                   </button>
                   {showSubMenu === 'subtitle' && (
-                    <div className="absolute bottom-9 right-0 bg-cinema-surface rounded-lg shadow-xl p-2 min-w-44 z-20">
+                    <div ref={menuRef} className="absolute bottom-9 right-0 bg-cinema-surface rounded-lg shadow-xl p-2 min-w-44 max-h-[45vh] overflow-y-auto z-20">
                       <button
                         onClick={() => setSubtitleTrack(null)}
                         className={`block w-full text-left text-xs px-3 py-2 hover:bg-cinema-hover rounded ${activeSubtitle === null ? 'text-cinema-accent font-semibold' : 'text-cinema-muted'}`}
@@ -605,6 +652,7 @@ export default function PlayerPage() {
                         <button
                           key={tr.id}
                           onClick={() => setSubtitleTrack(tr.id)}
+                          aria-current={activeSubtitle === tr.id}
                           className={`block w-full text-left text-xs px-3 py-2 hover:bg-cinema-hover rounded ${activeSubtitle === tr.id ? 'text-cinema-accent font-semibold' : 'text-white'}`}
                         >
                           {tr.displayName || tr.languageCode || 'Subtitle'}

@@ -153,6 +153,8 @@ public class PlaybackService {
                         item.put("titleName", mf.getTitle().getTitle());
                         item.put("posterPath", mf.getTitle().getPosterPath());
                         item.put("backdropPath", mf.getTitle().getBackdropPath());
+                    } else {
+                        item.put("titleName", new java.io.File(mf.getPath()).getName());
                     }
                     item.put("updatedAt", wp.getUpdatedAt());
                     return item;

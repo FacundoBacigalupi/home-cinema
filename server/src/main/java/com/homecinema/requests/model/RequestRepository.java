@@ -14,4 +14,5 @@ public interface RequestRepository extends JpaRepository<Request, Long> {
     Optional<Request> findByUserAndTitleId(User user, Long titleId);
     boolean existsByUserAndTitleId(User user, Long titleId);
     List<Request> findByTitleAndStatus(com.homecinema.catalog.model.Title title, Request.Status status);
+    java.util.List<Request> findByTitle(com.homecinema.catalog.model.Title title);
 }

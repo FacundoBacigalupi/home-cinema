@@ -65,4 +65,16 @@ Progress and requests belong to the profile named by the `X-Profile-Id` header; 
 
 `GET /hls/{key}/master.m3u8`, `/hls/{key}/{v|a0|…}/index.m3u8` and `/hls/{key}/{v|a0|…}/seg_{index}.ts`. See [Streaming](STREAMING.md).
 
+Managing files (used by the admin screen; errors are `400 {"code": …}`):
+
+| Endpoint | Does |
+|---|---|
+| `GET /api/v1/admin/files` | Every video file |
+| `DELETE /api/v1/admin/files/{id}` | Delete from disk and library |
+| `POST /api/v1/admin/files/{id}/identify` | `{externalId, type, season, episode}` |
+| `POST /api/v1/admin/upload?kind=movie\|series&show=&name=` | Body is the file (`application/octet-stream`) |
+| `GET`, `POST /api/v1/admin/import` | List the import folder; add `{paths, kind, show}` |
+
+`DELETE /api/v1/requests/title/{titleId}` removes the requests for a title.
+
 `/posters/**` serves cached artwork. `GET /tv.apk` downloads the TV app from `data/tv.apk`, if present. Cross-origin requests are accepted only from this computer and private network addresses.

@@ -30,6 +30,7 @@ homecinema:
     moviesPath: ${HOMECINEMA_MOVIES_PATH:./media/movies}
     seriesPath: ${HOMECINEMA_SERIES_PATH:./media/series}
     incomingPath: ${HOMECINEMA_INCOMING_PATH:./media/incoming}
+    importPath: ${HOMECINEMA_IMPORT_PATH:${user.home}/Downloads}
     watchChanges: true
     scanIntervalMinutes: 60
   database:

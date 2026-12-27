@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import client from '../../api/client'
+import { requestsApi } from '../../api/requestsApi'
 import PosterCard from '../../components/PosterCard'
 import TitlePreviewModal from '../catalog/TitlePreviewModal'
 import type { TitleCard } from '../../api/catalogApi'
@@ -16,6 +17,11 @@ export default function RequestsPage() {
       .then(res => { if (res.status === 200) setTitles(res.data as TitleCard[]) })
       .finally(() => setLoading(false))
   }, [])
+
+  const remove = async (id: number) => {
+    await requestsApi.remove(id)
+    setTitles(current => current.filter(title => title.id !== id))
+  }
 
   return (
     <div className="min-h-screen bg-cinema-bg px-6 md:px-10 pt-8 pb-20">
@@ -35,7 +41,16 @@ export default function RequestsPage() {
       ) : (
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-4">
           {titles.map(title => (
-            <PosterCard key={title.id ?? title.externalId} title={title} onPreview={setPreview} className="!w-full" />
+            <div key={title.id ?? title.externalId} className="flex flex-col gap-2">
+              <PosterCard title={title} onPreview={setPreview} className="!w-full" />
+              {title.id !== null && (
+                <button type="button" onClick={() => remove(title.id!)} data-focusable="true"
+                  aria-label={`${t('requests.remove')}: ${title.title}`}
+                  className="bg-cinema-surface border border-cinema-border text-cinema-muted hover:text-white hover:border-white rounded-lg py-1.5 text-sm transition">
+                  {t('requests.remove')}
+                </button>
+              )}
+            </div>
           ))}
         </div>
       )}

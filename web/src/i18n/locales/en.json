@@ -126,7 +126,51 @@
       "UNAVAILABLE": "OpenSubtitles is not available right now."
     }
   },
+  "media": {
+    "add": "Add movies and series",
+    "kind": {
+      "movie": "Movie",
+      "series": "Series"
+    },
+    "showName": "Series name",
+    "upload": "Upload from this device",
+    "fromFolder": "Take from Downloads",
+    "folderEmpty": "There are no videos in that folder.",
+    "folderInfo": "The original stays where it is. Files still downloading will play only partly.",
+    "addSelected": "Add selected ({{count}})",
+    "added": "Added. It appears in the list in a moment.",
+    "files": "Files",
+    "filter": "Filter by name",
+    "onlyUnidentified": "Unidentified only",
+    "noFiles": "No files.",
+    "unidentified": "Unidentified",
+    "unreadable": "cannot be read",
+    "identify": "Identify",
+    "close": "Close",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "confirmDelete": "Yes, delete",
+    "deleteWarning": "The video is deleted from HomeCinema and cannot be recovered. If you took it from Downloads, the original stays there.",
+    "season": "Season",
+    "episode": "Episode",
+    "searchName": "Name to search",
+    "search": "Search",
+    "noResults": "Nothing found. Try another name.",
+    "errors": {
+      "EXISTS": "There is already a file with that name.",
+      "BAD_NAME": "That name cannot be used.",
+      "NOT_VIDEO": "That is not a video file.",
+      "SHOW_REQUIRED": "Type the series name first.",
+      "NOT_FOUND": "The file was not found.",
+      "DELETE_FAILED": "Could not delete it. It may be open in another program.",
+      "WRITE_FAILED": "Could not save the file. Check the free space.",
+      "NO_KEY": "The TMDb API key is missing (Settings).",
+      "EPISODE_REQUIRED": "Enter the season and episode.",
+      "OTHER": "Something went wrong. Try again."
+    }
+  },
   "library": {
+    "unidentified": "Unidentified",
     "title": "My Library",
     "empty": "No media files found. Copy your movies and series to the media folder.",
     "movies": "Movies",
@@ -136,6 +180,7 @@
     "filterBy": "Filter by"
   },
   "requests": {
+    "remove": "Remove",
     "title": "My Requests",
     "empty": "You haven't requested anything yet.",
     "pending": "Pending",

@@ -23,6 +23,8 @@ public class AppProperties {
         private String moviesPath = "./media/movies";
         private String seriesPath = "./media/series";
         private String incomingPath = "./media/incoming";
+        /** Folder the admin screen can add videos from. */
+        private String importPath = System.getProperty("user.home") + "/Downloads";
         private boolean watchChanges = true;
         private int scanIntervalMinutes = 60;
     }

@@ -10,6 +10,8 @@ export const requestsApi = {
   getAll: () =>
     client.get('/requests', { validateStatus: (s) => s < 500 }),
 
+  remove: (titleId: number) => client.delete(`/requests/title/${titleId}`),
+
   getAdminRequests: () =>
     client.get('/admin/requests'),
 
